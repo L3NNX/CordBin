@@ -4,7 +4,9 @@ import cors from "cors";
 import connectDB from "./src/db/connectDB.js";
 import fileRoutes from "./src/routes/file.routes.js";
 import userRoutes from "./src/routes/user.routes.js";
+import client from "./src/utils/discord.js";
 dotenv.config();
+client.login(process.env.DISCORD_BOT_TOKEN);
 const app = express();
 const PORT = process.env.PORT || 3000;
 // const FRONTEND_ORIGIN =

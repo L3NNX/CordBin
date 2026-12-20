@@ -1,4 +1,5 @@
-import { API_CONFIG } from "../../config/api";
+import { useEffect, useState } from "react";
+import { fileService } from "../../service/services";
 import { Dialog, DialogContent } from "../ui/dialog";
 import { Download, Share2, X, FileQuestion } from "lucide-react";
 
@@ -15,10 +16,18 @@ const FilePreviewModal = ({ file, open, onClose, onDownload, onShare }) => {
   const isPDF = ext === "pdf";
   const isVideo = ["mp4", "webm", "mov"].includes(ext);
   const isText = ["txt", "md", "json"].includes(ext);
-  // const previewUrl = `${import.meta.env.VITE_API_URL}/api/files/preview/${file.id}`;
-    const previewUrl = `${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.FILE_PREVIEW}/${file.id}`;
-
   const canPreview = isImage || isPDF || isVideo || isText;
+  const [source, setSource] = useState(null);
+  const previewUrl = source?.id === file.id && source.url;
+  useEffect(() => {
+    if (!open || !canPreview) return;
+    let active = true;
+    fileService.mediaUrl(file.id, "preview").then(
+      url => active && setSource({ id: file.id, url }),
+      () => active && setSource({ id: file.id, error: true })
+    );
+    return () => { active = false; };
+  }, [open, canPreview, file.id]);
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -74,7 +83,8 @@ const FilePreviewModal = ({ file, open, onClose, onDownload, onShare }) => {
         {/* Preview content */}
         <div className="bg-muted/30 p-4">
           <div className="overflow-hidden rounded-xl">
-            {isImage && (
+            {canPreview && !previewUrl && <p role="status">{source?.id === file.id && source.error ? "Preview unavailable. Close and retry." : "Loading preview…"}</p>}
+            {previewUrl && isImage && (
               <img
                 src={previewUrl}
                 alt={file.name}
@@ -83,7 +93,7 @@ const FilePreviewModal = ({ file, open, onClose, onDownload, onShare }) => {
               />
             )}
 
-            {isPDF && (
+            {previewUrl && isPDF && (
               <iframe
                 src={previewUrl}
                 className="h-[70vh] w-full"
@@ -92,7 +102,7 @@ const FilePreviewModal = ({ file, open, onClose, onDownload, onShare }) => {
               />
             )}
 
-            {isVideo && (
+            {previewUrl && isVideo && (
               <video
                 controls
                 className="mx-auto max-h-[70vh] w-full"
@@ -103,7 +113,7 @@ const FilePreviewModal = ({ file, open, onClose, onDownload, onShare }) => {
               </video>
             )}
 
-            {isText && (
+            {previewUrl && isText && (
               <iframe
                 src={previewUrl}
                 className="h-[70vh] w-full bg-card"

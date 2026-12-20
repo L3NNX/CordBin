@@ -3,7 +3,7 @@ import crypto from "crypto";
 import metaDataModel from "../models/metaData.js";
 import client from "../utils/discord.js";
 import { encryptChunk, decryptChunk } from "../utils/encryption.js";
-client.login(process.env.DISCORD_BOT_TOKEN);
+
 
 export const initaliseFileUpload = async (req, res) => {
   try {
@@ -21,6 +21,7 @@ export const initaliseFileUpload = async (req, res) => {
       fileType,
       ownerId: userId,
       totalChunks,
+      channelId: process.env.DISCORD_CHANNEL_ID,
       status: 'uploading',
       isEncrypted: true,
       chunksMetadata: Array.from({ length: totalChunks }, (_, i) => ({
@@ -39,6 +40,38 @@ export const initaliseFileUpload = async (req, res) => {
   }
 };
 
+// An interrupted send can reach Discord before its message ID reaches MongoDB.
+async function findPendingMessages(channel, chunk) {
+  const matches = [];
+  let before;
+  while (true) {
+    const page = await channel.messages.fetch({ limit: 100, ...(before && { before }) });
+    for (const message of page.values()) {
+      if (message.author.id === client.user.id &&
+          message.attachments.some(attachment => attachment.name === chunk.pendingName)) {
+        matches.push(message.id);
+      }
+    }
+    if (page.size < 100) return matches;
+    before = page.last().id;
+    if (chunk.searchAfter && BigInt(before) <= BigInt(chunk.searchAfter)) return matches;
+  }
+}
+
+async function deleteMessage(channel, id) {
+  try {
+    await channel.messages.delete(id);
+  } catch (error) {
+    if (error.code !== 10008) throw error;
+  }
+}
+
+async function markComplete(owner) {
+  await metaDataModel.updateOne({
+    ...owner, status: "uploading", "chunksMetadata.messageId": { $nin: ["", null] },
+  }, { $set: { status: "complete" } });
+}
+
 export const uploadChunk = async (req, res) => {
   try {
     const { fileId, chunkIndex, totalChunks } = req.body;
@@ -52,9 +85,18 @@ export const uploadChunk = async (req, res) => {
       return res.status(400).json({ message: "Chunk buffer missing" });
     }
 
-    const metaData = await metaDataModel.findById(fileId);
-    if (!metaData) {
-      return res.status(404).json({ message: "File metadata not found" });
+    const index = Number(chunkIndex);
+    const owner = { _id: fileId, ownerId: req.userId };
+    const file = await metaDataModel.findOne(owner);
+    if (!file) return res.status(404).json({ message: "File not found" });
+    if (!Number.isInteger(index) || index < 1 || index > file.totalChunks) {
+      return res.status(400).json({ message: "Invalid chunk index" });
+    }
+    if (file.status === "deleting") return res.status(409).json({ message: "Deletion in progress" });
+    const slot = `chunksMetadata.${index - 1}`;
+    if (file.chunksMetadata[index - 1]?.messageId) {
+      await markComplete(owner);
+      return res.json({ message: "Chunk already uploaded", chunkIndex: index });
     }
 
     console.log(`Uploading chunk ${chunkIndex}/${totalChunks}`);
@@ -65,50 +107,61 @@ export const uploadChunk = async (req, res) => {
       `${crypto.randomBytes(6).toString("hex")}_${chunkIndex}.enc`;
 
     const channel = await client.channels.fetch(
-      process.env.DISCORD_CHANNEL_ID
+      file.channelId || process.env.DISCORD_CHANNEL_ID
     );
 
     if (!channel) {
       return res.status(503).json({ message: "Discord unavailable" });
     }
 
-    // ✅ WAIT for Discord upload
-    const message = await channel.send({
-      content: `chunk_${chunkIndex}`,
-      files: [
-        new AttachmentBuilder(encrypted, { name: obfuscatedName }),
-      ],
-    });
-
-    console.log(`Chunk ${chunkIndex} uploaded → ${message.id}`);
-
-    // ✅ ATOMIC UPDATE (NO save())
-    const idx = Number(chunkIndex) - 1;
-
-    await metaDataModel.updateOne(
-      { _id: fileId },
-      {
-        $set: {
-          [`chunksMetadata.${idx}.messageId`]: message.id,
-          [`chunksMetadata.${idx}.iv`]: iv,
-        },
-      }
-    );
-
-    // ✅ Re-check if complete
-    const updatedDoc = await metaDataModel.findById(fileId);
-
-    const uploadedCount = updatedDoc.chunksMetadata.filter(
-      (c) => c.messageId && c.messageId !== ""
-    ).length;
-
-    if (uploadedCount >= updatedDoc.totalChunks) {
-      await metaDataModel.updateOne(
-        { _id: fileId },
-        { $set: { status: "complete" } }
-      );
-      console.log("✅ File upload complete");
+    const pending = file.chunksMetadata[index - 1];
+    const busyUntil = new Date(Date.now() + 10 * 60_000);
+    const reservation = {
+      ...owner, status: "uploading", [`${slot}.messageId`]: "",
+      [`${slot}.pendingName`]: pending.pendingName || null,
+      $or: [{ [`${slot}.busyUntil`]: null }, { [`${slot}.busyUntil`]: { $lte: new Date() } }],
+    };
+    const name = pending.pendingName || obfuscatedName;
+    const lock = { [`${slot}.busyUntil`]: busyUntil, [`${slot}.pendingName`]: name };
+    if (!pending.pendingName) {
+      lock[`${slot}.iv`] = iv;
+      lock[`${slot}.searchAfter`] = channel.lastMessageId || null;
     }
+    const reserved = await metaDataModel.updateOne(reservation, { $set: lock });
+    if (!reserved.modifiedCount) return res.status(409).json({ message: "Chunk is busy. Retry the upload." });
+
+    const locked = { ...owner, status: "uploading", [`${slot}.pendingName`]: name };
+    const release = { [`${slot}.busyUntil`]: 1, [`${slot}.pendingName`]: 1, [`${slot}.searchAfter`]: 1 };
+    // Keep long Discord rate-limit waits distinct from a crashed worker.
+    const renew = setInterval(() => {
+      metaDataModel.updateOne(locked, { $set: { [`${slot}.busyUntil`]: new Date(Date.now() + 10 * 60_000) } })
+        .catch(error => console.error("Upload reservation renewal failed:", error.message));
+    }, 60_000);
+    try {
+      let messageId;
+      if (pending.pendingName) {
+        const matches = await findPendingMessages(channel, pending);
+        messageId = matches.shift();
+        for (const duplicate of matches) await deleteMessage(channel, duplicate);
+        if (!messageId) {
+          await metaDataModel.updateOne(locked, { $unset: release });
+          return res.status(409).json({ message: "Previous send was interrupted. Resume the upload again." });
+        }
+      } else {
+        const message = await channel.send({
+          content: `chunk_${chunkIndex}`,
+          files: [new AttachmentBuilder(encrypted, { name })],
+        });
+        messageId = message.id;
+      }
+      await metaDataModel.updateOne(locked, {
+        $set: { [`${slot}.messageId`]: messageId }, $unset: release,
+      });
+    } finally {
+      clearInterval(renew);
+    }
+
+    await markComplete(owner);
 
     // ✅ NOW respond
     res.status(200).json({
@@ -125,19 +178,6 @@ export const uploadChunk = async (req, res) => {
 export const downloadFile = async (req, res) => {
   const fileId = req.params.fileId;
 
-  const token = req.query.token;
-  let userId = req.userId; 
-
-  if (!userId && token) {
-    try {
-      const jwt = await import('jsonwebtoken');
-      const decoded = jwt.default.verify(token, process.env.JWT_SECRET);
-      userId = decoded.userId || decoded.id;
-    } catch {
-      return res.status(401).json({ message: "Invalid token" });
-    }
-  }
-
   try {
     if (!fileId || typeof fileId !== "string") {
       return res.status(400).json({ message: "Invalid file ID" });
@@ -145,7 +185,7 @@ export const downloadFile = async (req, res) => {
 
     let metaData;
     try {
-      metaData = await metaDataModel.findById(fileId);
+      metaData = await metaDataModel.findOne({ _id: fileId, ownerId: req.userId });
     } catch (dbError) {
       return res.status(500).json({ message: "Database error" });
     }
@@ -158,10 +198,6 @@ export const downloadFile = async (req, res) => {
       return res.status(400).json({ message: "File upload is not complete" });
     }
 
-    // ✅ Verify ownership
-    if (userId && metaData.ownerId?.toString() !== userId) {
-      return res.status(403).json({ message: "Not authorized" });
-    }
 
     if (!metaData.fileName || !metaData.fileType || !metaData.fileSize) {
       return res.status(500).json({ message: "Invalid file metadata" });
@@ -191,7 +227,7 @@ export const streamFileFromDiscord = async (metaData, res) => {
 
     // Fetch Discord channel with error handling
     try {
-      channel = await client.channels.fetch(process.env.DISCORD_CHANNEL_ID);
+      channel = await client.channels.fetch(metaData.channelId || process.env.DISCORD_CHANNEL_ID);
       if (!channel) {
         throw new Error("Discord channel not found");
       }
@@ -323,7 +359,7 @@ export const streamFileFromDiscord = async (metaData, res) => {
 export const previewFile = async (req, res) => {
   const { fileId } = req.params;
 
-  const metaData = await metaDataModel.findById(fileId);
+  const metaData = await metaDataModel.findOne({ _id: fileId, ownerId: req.userId });
   if (!metaData) {
     return res.status(404).json({ message: "File not found" });
   }
@@ -332,10 +368,12 @@ export const previewFile = async (req, res) => {
     return res.status(400).json({ message: "File upload is not complete" });
   }
 
+  res.setHeader("Content-Security-Policy", "sandbox");
+  res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Content-Type", metaData.fileType);
   res.setHeader(
     "Content-Disposition",
-    `inline; filename="${metaData.fileName}"`
+    `inline; filename*=UTF-8''${encodeURIComponent(metaData.fileName)}`
   );
 
   await streamFileFromDiscord(metaData, res);
@@ -374,125 +412,55 @@ export const listALlFiles = async (req, res) => {
 
 export const fileDelete = async (req, res) => {
   const { fileIds } = req.body;
-  const userId = req.userId;
-  try {
-    if (!fileIds || !Array.isArray(fileIds) || fileIds.length === 0) {
-      return res.status(400).json({ message: "File IDs are required" });
-    }
+  if (!Array.isArray(fileIds) || !fileIds.length || fileIds.some(id => !/^[a-f0-9]{24}$/i.test(id))) {
+    return res.status(400).json({ message: "Valid file IDs are required" });
+  }
 
-    // Fetch Discord channel with error handling
-    let channel;
+  const deleted = [];
+  const failed = [];
+  for (const fileId of new Set(fileIds)) {
+    const owner = { _id: fileId, ownerId: req.userId };
     try {
-      channel = await client.channels.fetch(process.env.DISCORD_CHANNEL_ID);
-      if (!channel) {
-        console.warn("Discord channel not found, will skip Discord cleanup");
+      const file = await metaDataModel.findOneAndUpdate(
+        { ...owner, chunksMetadata: { $not: { $elemMatch: { busyUntil: { $gt: new Date() } } } } },
+        { $set: { status: "deleting", isPublic: false }, $unset: { shareToken: 1, shareExpiresAt: 1 } },
+        { new: true }
+      );
+      if (!file) {
+        const busy = await metaDataModel.exists(owner);
+        failed.push({ fileId, status: busy ? 409 : 404, reason: busy ? "Upload in progress. Retry deletion." : "File not found" });
+        continue;
       }
-    } catch (channelError) {
-      console.error("Failed to fetch Discord channel:", channelError);
-      // Continue without Discord cleanup
-      channel = null;
-    }
 
-    const deletedFiles = [];
-    const failedFiles = [];
-
-    for (const fileId of fileIds) {
-      try {
-        // Validate fileId
-        if (!fileId || typeof fileId !== "string") {
-          console.warn(`Invalid file ID: ${fileId}`);
-          failedFiles.push({ fileId, reason: "Invalid file ID" });
-          continue;
-        }
-
-        // Fetch metadata
-        let metaData;
-        try {
-          metaData = await metaDataModel.findById(fileId);
-        } catch (dbError) {
-          console.error(`Database error for file ${fileId}:`, dbError);
-          failedFiles.push({ fileId, reason: "Database error" });
-          continue;
-        }
-
-        if (!metaData) {
-          console.warn(`File with ID ${fileId} not found.`);
-          failedFiles.push({ fileId, reason: "File not found" });
-          continue;
-        }
-
-        // Check ownership
-        if (metaData.ownerId?.toString() !== userId) {
-          console.warn(
-            `User ${userId} not authorized to delete file ${fileId}`
-          );
-          return res
-            .status(403)
-            .json({ message: "Not authorized to delete this file" });
-        }
-
-        // Attempt to delete chunks from Discord (best effort)
-        if (
-          channel &&
-          metaData.chunksMetadata &&
-          metaData.chunksMetadata.length > 0
-        ) {
-          for (const chunkMetadata of metaData.chunksMetadata) {
-            if (!chunkMetadata.messageId) continue;
-            try {
-              const message = await channel.messages.fetch(
-                chunkMetadata.messageId
-              );
-              await message.delete();
-            } catch (err) {
-              console.error(
-                `Failed to delete chunk message ${chunkMetadata.messageId}:`,
-                err.message
-              );
-              // Continue with other chunks
-            }
-          }
-        }
-
-        // Delete metadata from database
-        try {
-          await metaData.deleteOne();
-          deletedFiles.push(fileId);
-        } catch (deleteError) {
-          console.error(
-            `Failed to delete metadata for file ${fileId}:`,
-            deleteError
-          );
-          failedFiles.push({
-            fileId,
-            reason: "Failed to delete from database",
+      const references = file.chunksMetadata.filter(chunk => chunk.messageId || chunk.pendingName);
+      if (references.length) {
+        const channel = await client.channels.fetch(file.channelId || process.env.DISCORD_CHANNEL_ID);
+        for (const chunk of references) {
+          const ids = chunk.messageId ? [chunk.messageId] : await findPendingMessages(channel, chunk);
+          for (const id of ids) await deleteMessage(channel, id);
+          const reference = chunk.messageId ? { messageId: chunk.messageId } : { pendingName: chunk.pendingName };
+          await metaDataModel.updateOne({ ...owner, status: "deleting" }, {
+            $pull: { chunksMetadata: reference },
           });
         }
-      } catch (fileError) {
-        console.error(`Error processing file ${fileId}:`, fileError);
-        failedFiles.push({ fileId, reason: fileError.message });
       }
-    }
 
-    // Return detailed response
-    if (failedFiles.length > 0) {
-      return res.status(207).json({
-        message: "Some files failed to delete",
-        deleted: deletedFiles,
-        failed: failedFiles,
+      const result = await metaDataModel.deleteOne({
+        ...owner, status: "deleting",
+        chunksMetadata: { $not: { $elemMatch: { $or: [
+          { messageId: { $type: "string", $ne: "" } }, { pendingName: { $type: "string" } },
+        ] } } },
       });
+      if (!result.deletedCount && await metaDataModel.exists(owner)) throw new Error("Cleanup incomplete");
+      deleted.push(fileId);
+    } catch (error) {
+      console.error("File cleanup interrupted:", error.message);
+      failed.push({ fileId, status: 503, reason: "Deletion incomplete. Retry deletion to finish cleanup." });
     }
-
-    return res.status(200).json({
-      message: "Files deleted successfully",
-      deleted: deletedFiles,
-    });
-  } catch (error) {
-    console.error("Error deleting file:", error);
-    res.status(500).json({ message: "Internal server error" });
   }
+  if (failed.length) return res.status(failed[0].status).json({ message: failed[0].reason, deleted, failed });
+  return res.json({ message: "Files deleted successfully", deleted });
 };
-
 
 export const fileDetails = async (req, res) => {
   const fileId = req.body.fileId;
@@ -501,12 +469,12 @@ export const fileDetails = async (req, res) => {
       return res.status(400).json({ message: "File ID is required" });
     }
 
-    const metaData = await metaDataModel.findById(fileId).select("-chunksMetadata");
+    const metaData = await metaDataModel.findOne({ _id: fileId, ownerId: req.userId }).select("-chunksMetadata -channelId");
     if (!metaData) {
       return res.status(404).json({ message: "File not found" });
     }
 
-    res.status(200).json({ fileDetails: metaData });
+    res.set("Cache-Control", "private, no-store").status(200).json({ fileDetails: metaData });
   }
   catch (error) {
     console.error("Error fetching file details:", error);
@@ -554,24 +522,19 @@ export const createShareLink = async (req, res) => {
     const { fileId, expiresIn } = req.body; // expiresIn in hours
     const userId = req.userId;
 
-    const metaData = await metaDataModel.findById(fileId);
-    if (!metaData) return res.status(404).json({ message: "File not found" });
-    if (metaData.ownerId?.toString() !== userId) {
-      return res.status(403).json({ message: "Not authorized" });
-    }
-    if (metaData.status !== "complete") {
-      return res.status(400).json({ message: "File not fully uploaded" });
-    }
-
     const token = crypto.randomBytes(32).toString("hex");
     const expiresAt = expiresIn
       ? new Date(Date.now() + expiresIn * 60 * 60 * 1000)
       : null;
 
-    metaData.shareToken = token;
-    metaData.shareExpiresAt = expiresAt;
-    metaData.isPublic = true;
-    await metaData.save();
+    if (expiresIn != null && (!Number.isFinite(Number(expiresIn)) || Number(expiresIn) <= 0 || !Number.isFinite(expiresAt?.getTime()))) {
+      return res.status(400).json({ message: "Invalid link expiry" });
+    }
+    const result = await metaDataModel.updateOne(
+      { _id: fileId, ownerId: userId, status: "complete" },
+      { $set: { shareToken: token, shareExpiresAt: expiresAt, isPublic: true } }
+    );
+    if (!result.matchedCount) return res.status(404).json({ message: "Completed file not found" });
 
     res.status(200).json({
       shareToken: token,
@@ -589,16 +552,11 @@ export const removeShareLink = async (req, res) => {
     const { fileId } = req.body;
     const userId = req.userId;
 
-    const metaData = await metaDataModel.findById(fileId);
-    if (!metaData) return res.status(404).json({ message: "File not found" });
-    if (metaData.ownerId?.toString() !== userId) {
-      return res.status(403).json({ message: "Not authorized" });
-    }
-
-    metaData.shareToken = undefined;
-    metaData.shareExpiresAt = undefined;
-    metaData.isPublic = false;
-    await metaData.save();
+    const result = await metaDataModel.updateOne(
+      { _id: fileId, ownerId: userId },
+      { $set: { isPublic: false }, $unset: { shareToken: 1, shareExpiresAt: 1 } }
+    );
+    if (!result.matchedCount) return res.status(404).json({ message: "File not found" });
 
     res.status(200).json({ message: "Share link removed" });
   } catch (error) {
@@ -620,7 +578,7 @@ export const downloadSharedFile = async (req, res) => {
     }
 
     // Check expiry
-    if (metaData.shareExpiresAt && metaData.shareExpiresAt < new Date()) {
+    if (metaData.shareExpiresAt && metaData.shareExpiresAt <= new Date()) {
       return res.status(410).json({ message: "Share link has expired" });
     }
 
@@ -650,14 +608,14 @@ export const getSharedFileInfo = async (req, res) => {
     const { token } = req.params;
 
     const metaData = await metaDataModel
-      .findOne({ shareToken: token, isPublic: true })
+      .findOne({ shareToken: token, isPublic: true, status: "complete" })
       .select("fileName fileSize fileType uploadDate shareExpiresAt");
 
     if (!metaData) {
       return res.status(404).json({ message: "Shared file not found" });
     }
 
-    if (metaData.shareExpiresAt && metaData.shareExpiresAt < new Date()) {
+    if (metaData.shareExpiresAt && metaData.shareExpiresAt <= new Date()) {
       return res.status(410).json({ message: "Share link has expired" });
     }
 

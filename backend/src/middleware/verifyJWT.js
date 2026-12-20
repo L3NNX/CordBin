@@ -11,6 +11,7 @@ export const verifyJWT = (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    if (typeof decoded.userId !== "string" || !decoded.userId || decoded.aud) return res.status(403).json({ message: "Invalid session" });
     req.userId = decoded.userId;
     next();
   } catch (error) {

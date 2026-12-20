@@ -18,7 +18,6 @@ import {
 } from "../components/ui/dialog";
 import { fileService } from "../service/services";
 import { cn } from "../lib/utils";
-import { API_CONFIG } from "../config/api";
 
 const CHUNK_SIZE = 8 * 1024 * 1024; 
 
@@ -199,19 +198,11 @@ const loadFiles = async () => {
       toast.success("File deleted");
     } catch (error) {
       console.error("Error deleting file:", error);
-      toast.error("Failed to delete file");
+      toast.error(error.message || "Deletion failed. Please retry.");
+      await loadFiles();
     }
   };
 
-    const handleDeleteIncomplete = async (fileId) => {
-    try {
-      await fileService.deleteFile([fileId]);
-      setIncompleteFiles(prev => prev.filter(f => f.id !== fileId));
-      toast.success("Incomplete file removed");
-    } catch (error) {
-      toast.error("Failed to remove file");
-    }
-  };
 const handleResumeUpload = async (incompleteFile, browserFile) => {
     if (browserFile.size !== incompleteFile.size) {
       toast.error(
@@ -333,14 +324,13 @@ const handleResumeUpload = async (incompleteFile, browserFile) => {
     setShowShare(true);
   };
 
-  const handleDownload = (file) => {
-  const token = localStorage.getItem('accessToken');
-  const downloadUrl = `${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.FILE_DOWNLOAD}/${file.id}?token=${token}`;
-  
-  // ✅ Native browser download with progress bar
-  window.location.href = downloadUrl;
-  toast.success('Download started');
-};
+  const handleDownload = async (file) => {
+    try {
+      window.location.assign(await fileService.mediaUrl(file.id, "download"));
+    } catch {
+      toast.error("Could not start the download. Please sign in and try again.");
+    }
+  };
 
 // Replace ONLY the return (...) block in your Dashboard with this (logic unchanged)
 
@@ -473,7 +463,7 @@ return (
             files={incompleteFiles}
             resumingFiles={resumingFiles}
             onResume={handleResumeUpload}
-            onDelete={handleDeleteIncomplete}
+            onDelete={handleDeleteFile}
             onDismiss={() => setShowIncompleteBanner(false)}
           />
         )}

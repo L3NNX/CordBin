@@ -2,6 +2,9 @@ import mongoose from "mongoose";
 
 const chunkSchema = new mongoose.Schema(
   {
+    pendingName: String,
+    busyUntil: Date,
+    searchAfter: String,
     chunkIndex: { type: Number, required: true },
     messageId: { type: String },
     iv: { type: String },  // encryption IV per chunk (hex string)
@@ -15,10 +18,11 @@ const metaDataSchema = new mongoose.Schema({
   fileType: { type: String, required: true },
   ownerId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
 
+  channelId: String,
   totalChunks: { type: Number, required: true },
   status: {
     type: String,
-    enum: ['uploading', 'complete', 'failed'],
+    enum: ['uploading', 'complete', 'failed', 'deleting'],
     default: 'uploading',
   },
   isEncrypted: { type: Boolean, default: true },

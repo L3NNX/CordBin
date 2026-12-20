@@ -43,13 +43,25 @@ const ShareModal = ({ file, open, onClose }) => {
   const [hasExistingLink, setHasExistingLink] = useState(false);
 
   useEffect(() => {
-    if (open) {
-      setShareUrl('');
-      setExpiresAt(null);
-      setHasExistingLink(false);
-      setCopied(false);
-      setSelectedExpiry(null);
-    }
+    if (!open || !file?.id) return;
+    let active = true;
+    setShareUrl('');
+    setExpiresAt(null);
+    setHasExistingLink(false);
+    setCopied(false);
+    setSelectedExpiry(null);
+    setLoading(true);
+    fileService.getFileData(file.id).then(({ fileDetails }) => {
+      if (!active || !fileDetails.isPublic || !fileDetails.shareToken) return;
+      setShareUrl(new URL(`/shared/${fileDetails.shareToken}`, window.location.origin).href);
+      setExpiresAt(fileDetails.shareExpiresAt);
+      setHasExistingLink(true);
+    }).catch(() => {
+      if (active) toast.error('Could not load the current share link.');
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
   }, [open, file?.id]);
 
   const handleCreateLink = async () => {

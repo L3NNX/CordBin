@@ -53,10 +53,10 @@ const IncompleteFileBanner = ({
           </div>
           <div>
             <p className="text-sm font-medium text-foreground">
-              {files.length} incomplete upload{files.length !== 1 && 's'}
+              {files.length} pending file{files.length !== 1 && 's'}
             </p>
             <p className="text-[11px] text-muted-foreground">
-              Select the same file to resume uploading from where it stopped.
+              Resume an upload or retry an unfinished deletion.
             </p>
           </div>
         </div>
@@ -118,7 +118,9 @@ const IncompleteFileBanner = ({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1">
-                  {isResuming ? (
+                  {file.status === "deleting" ? (
+                    <button className="text-xs underline" onClick={() => onDelete(file.id)}>Retry deletion</button>
+                  ) : isResuming ? (
                     <span className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-accent">
                       <div className="h-3 w-3 animate-spin rounded-full border border-accent/30 border-t-accent" />
                     </span>

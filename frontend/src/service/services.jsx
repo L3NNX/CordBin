@@ -93,6 +93,11 @@ export const fileService = {
     }
   },
 
+  async mediaUrl(fileId, action) {
+    const { data } = await apiClient.post(`/api/files/media/${fileId}/${action}`);
+    return `${API_CONFIG.BASE_URL}/api/files/${action}/${fileId}?ticket=${encodeURIComponent(data.ticket)}`;
+  },
+
   // Download file
   downloadFile: async (fileId) => {
     try {
