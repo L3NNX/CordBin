@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "./components/ui/sonner";
 import Dashboard from "./pages/Dashboard";
+import AuthPage from "./pages/AuthPage";
 import OAuthSuccess from "./pages/OAuthSuccess";
 import SharedFile from "./pages/SharedFile";
 import Landing from "./pages/Landing";
@@ -27,6 +28,8 @@ function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<Landing />} />
+            <Route path="/login" element={<AuthPage />} />
+            <Route path="/signup" element={<AuthPage signup />} />
             <Route path="/oauth-success" element={<OAuthSuccess />} />
             <Route path="/dashboard" element={
                <ProtectedRoute>

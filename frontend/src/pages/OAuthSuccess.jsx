@@ -50,7 +50,7 @@ export default function OAuthSuccess() {
       searchParams.get("access_token");
 
     if (!token) {
-      navigate("/", { replace: true });
+      navigate("/login", { replace: true, state: { authFailed: true } });
       return;
     }
 
