@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import {
   HardDrive, Files, TrendingUp, BarChart3,
   File as FileIcon, Image as ImageIcon, Video, Music,
-  FileText, Archive, Code, AlertTriangle,
+  FileText, Archive, Code,
 } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import { cn } from "../../lib/utils";
@@ -87,11 +87,6 @@ const StorageDashboard = ({ open, onClose }) => {
         .sort((a, b) => b.value - a.value)
     : [];
 
-  const usagePercent = stats
-    ? Math.min(100, Math.round((stats.totalSize / stats.storageLimit) * 100))
-    : 0;
-
-  const isNearLimit = usagePercent > 80;
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -125,51 +120,6 @@ const StorageDashboard = ({ open, onClose }) => {
             </div>
           ) : stats && stats.fileCount > 0 ? (
             <div className="space-y-6">
-
-              {/* ── Storage quota bar ── */}
-              <div className="rounded-xl border border-border bg-card p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">
-                    Storage Used
-                  </p>
-                  <p className="font-mono text-xs text-muted-foreground">
-                    {formatFileSize(stats.totalSize)} / {formatFileSize(stats.storageLimit)}
-                  </p>
-                </div>
-
-                {/* Progress bar */}
-                <div className="overflow-hidden rounded-full bg-accent/10">
-                  <div
-                    className={cn(
-                      "h-2.5 rounded-full transition-all duration-500",
-                      isNearLimit ? "bg-destructive" : "gradient-accent"
-                    )}
-                    style={{ width: `${usagePercent}%` }}
-                  />
-                </div>
-
-                <div className="mt-2.5 flex items-center justify-between">
-                  <span className={cn(
-                    "text-[11px] font-medium",
-                    isNearLimit ? "text-destructive" : "text-accent"
-                  )}>
-                    {usagePercent}% used
-                  </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {formatFileSize(stats.storageLimit - stats.totalSize)} remaining
-                  </span>
-                </div>
-
-                {/* Warning if near limit */}
-                {isNearLimit && (
-                  <div className="mt-3 flex items-center gap-2 rounded-lg bg-destructive/5 border border-destructive/15 px-3 py-2">
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-destructive" />
-                    <p className="text-[11px] text-destructive">
-                      You're running low on storage. Consider deleting unused files.
-                    </p>
-                  </div>
-                )}
-              </div>
 
               {/* ── Stat cards ── */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

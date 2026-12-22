@@ -7,32 +7,32 @@ const faqs = [
   {
     question: "How is my data secured?",
     answer:
-      "All objects are encrypted client-side using AES-256-GCM before being uploaded. Discord only stores encrypted chunks. Decryption occurs only during authorized retrieval.",
+      "Your browser splits the file into chunks. The CordBin server encrypts each chunk with AES-256-GCM before it reaches Discord and decrypts it when serving an authorized request.",
   },
   {
     question: "Where are my files actually stored?",
     answer:
-      "Objects are distributed across private Discord channels. Metadata is stored separately in MongoDB, allowing secure reassembly without exposing raw storage structure.",
+      "Encrypted attachments are posted to one configured Discord channel. MongoDB stores the original filename, file details and chunk references.",
   },
   {
     question: "How do you handle Discord rate limits?",
     answer:
-      "CordBin tracks global and per-route rate limits in real time, distributing uploads across multiple channels and automatically retrying when necessary to prevent API bans.",
+      "The Discord client library handles rate limits. Requests may be delayed or fail.",
   },
   {
     question: "Is there a file size limit?",
     answer:
-      "Files are split into encrypted chunks to comply with Discord limits. There is no hard object size restriction, but practical limits depend on your storage tier and channel pool configuration.",
+      "The browser sends up to 8 MiB per chunk. There are no paid upload-size tiers.",
   },
   {
     question: "How does sharing work?",
     answer:
-      "Access tokens are generated per object. Tokens can be time-limited and revoked at any time. Shared users never see internal Discord URLs or chunk metadata.",
+      "Anyone with an active share link can download the file. Choose an expiry or revoke the link from your dashboard.",
   },
   {
     question: "Can uploads resume if interrupted?",
     answer:
-      "Yes. Upload progress is tracked per chunk. If a transfer is interrupted, only remaining encrypted chunks are uploaded.",
+      "Select the same file to resume. CordBin checks which chunks are already recorded and requests the missing ones.",
   },
 ];
 
@@ -42,7 +42,7 @@ const FAQ = () => {
   return (
     <div
       id="faqs"
-      className="relative border border-black/12 bg-[#f3f3f2] px-6 py-10 sm:px-8 sm:py-12 lg:px-10 lg:py-14"
+      className="relative border border-black/12 bg-[var(--landing-section)] px-6 py-10 sm:px-8 sm:py-12 lg:px-10 lg:py-14"
       data-testid="faq-section"
     >
       {/* Panel corner brackets */}
@@ -92,7 +92,7 @@ const FAQ = () => {
             const isOpen = openIndex === index;
 
             return (
-              <article key={index} className="relative border border-black/12 bg-[#f6f6f5]">
+              <article key={index} className="relative border border-black/12 bg-[var(--landing-panel)]">
                 {/* Card corner brackets */}
                 <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-10">
                   <span className="absolute left-0 top-0 h-3.5 w-3.5 border-l border-t !border-black/50" />
@@ -116,7 +116,7 @@ const FAQ = () => {
                     {faq.question}
                   </span>
 
-                  <span className="relative mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border border-black/15 bg-[#f0f0ef] text-black/60 transition-colors duration-200">
+                  <span className="relative mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border border-black/15 bg-[var(--landing-inset)] text-black/60 transition-colors duration-200">
                     <span aria-hidden="true" className="pointer-events-none absolute inset-0">
                       <span className="absolute left-0 top-0 h-1.5 w-1.5 border-l border-t border-l-black border-t-black" />
                       <span className="absolute right-0 top-0 h-1.5 w-1.5 border-r border-t border-r-black border-t-black" />

@@ -14,16 +14,22 @@ const Privacy = () => {
         </p>
       </section>
 
+      <section className="privacy-summary">
+        <h2>Your data at a glance</h2>
+        <div className="privacy-facts">
+          <div><h3>What is stored</h3><p>Discord holds encrypted chunks. MongoDB holds account details, file metadata and chunk references.</p></div>
+          <div><h3>How logs are used</h3><p>Transfer progress and errors help diagnose failed uploads and downloads. Streaming logs can include the original filename.</p></div>
+          <div><h3>How to delete</h3><p>Choose Delete on your file in the dashboard. The server keeps the file record until its Discord messages are confirmed gone.</p></div>
+        </div>
+      </section>
+
       <section className="space-y-4">
         <h2 className="text-xl tracking-tight">1. Data You Store</h2>
         <p>
-          All files uploaded to CordBin are encrypted client‑side using
-          AES‑256‑GCM before transmission. Encrypted data is stored on
-          Discord infrastructure as segmented chunks.
+          Your browser splits each file into chunks. CordBin receives those chunks, encrypts them with AES-256-GCM on the server and posts them to one Discord channel.
         </p>
         <p>
-          CordBin does not have access to plaintext file contents unless
-          decryption occurs within the authenticated retrieval process.
+          The server handles plaintext during upload and decrypts chunks during authorized retrieval.
         </p>
       </section>
 
@@ -37,7 +43,7 @@ const Privacy = () => {
           <li>Object identifiers</li>
           <li>Chunk references</li>
           <li>Upload timestamps</li>
-          <li>Storage usage statistics</li>
+          <li>Original filename, size, type and owner ID</li>
           <li>Access tokens and expiry data</li>
         </ul>
         <p>
@@ -48,8 +54,7 @@ const Privacy = () => {
       <section className="space-y-4">
         <h2 className="text-xl tracking-tight">3. Account Information</h2>
         <p>
-          If authentication is used, basic account data such as email address
-          and encrypted credentials may be stored for access control.
+          CordBin stores your name, email address, sign-in provider and profile picture when provided.
         </p>
       </section>
 
@@ -80,8 +85,7 @@ const Privacy = () => {
       <section className="space-y-4">
         <h2 className="text-xl tracking-tight">6. Data Deletion</h2>
         <p>
-          Users may delete objects at any time. Deletion removes both
-          metadata records and associated encrypted storage chunks.
+          Deleting a file disables sharing. CordBin keeps the file record until each recorded Discord message is deleted or confirmed missing. If cleanup fails, retry deletion from your dashboard.
         </p>
       </section>
 
@@ -93,7 +97,7 @@ const Privacy = () => {
       </section>
 
       <p className="font-mono text-xs text-muted-foreground">
-        Last updated: {new Date().getFullYear()}
+        Last updated: 2026
       </p>
 
     </StaticPageLayout>

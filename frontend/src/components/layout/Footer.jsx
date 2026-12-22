@@ -7,7 +7,7 @@ const footerLinks = [
     links: [
       { label: "Architecture", href: "/architecture" },
       { label: "Security", href: "/security" },
-      { label: "Capacity Tiers", href: "/pricing" },
+      { label: "Pricing", href: "#pricing" },
       { label: "System Status", href: "/status" },
     ],
   },
@@ -45,7 +45,7 @@ const Footer = () => {
   return (
     <footer className="w-full px-3 sm:px-6 lg:px-8" data-testid="footer">
       <div className="mx-auto w-full max-w-[1720px] border-x border-black/12">
-        <div className="relative border border-black/12 bg-[#f3f3f2]">
+        <div className="relative border border-black/12 bg-[var(--landing-section)]">
           {/* Corner brackets */}
           <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-10">
             <span className="absolute left-0 top-0 h-3.5 w-3.5 border-l border-t border-black/30" />
@@ -106,7 +106,7 @@ const Footer = () => {
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
                 </span>
-                <span className="font-mono text-xs text-black/55">All systems operational</span>
+                <span className="font-mono text-xs text-black/55">System status</span>
               </div>
             </div>
 
@@ -148,7 +148,7 @@ const Footer = () => {
                 <a className="font-mono text-xs text-black/40 transition-colors hover:text-black/70" href="/terms">
                   Terms
                 </a>
-                <a className="font-mono text-xs text-black/40 transition-colors hover:text-black/70" href="#">
+                <a className="font-mono text-xs text-black/40 transition-colors hover:text-black/70" href="/cookies">
                   Cookies
                 </a>
                 <span className="font-mono text-xs text-black/30">v1.0.0</span>

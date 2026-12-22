@@ -18,7 +18,7 @@ const Documentation = () => {
         </p>
         <p>
           This documentation outlines the object lifecycle, access model,
-          and architectural guarantees.
+          and storage dependencies.
         </p>
       </section>
 
@@ -28,20 +28,17 @@ const Documentation = () => {
 
         <div className="space-y-4">
           <h3 className="font-mono text-sm uppercase tracking-widest text-muted-foreground">
-            1. Encryption
+            1. Browser chunking
           </h3>
           <p>
-            Objects are encrypted client‑side using AES‑256‑GCM prior to upload.
-            Discord never receives plaintext data.
+            Your browser splits a file into chunks of up to 8 MiB and sends them to the server.
           </p>
 
           <h3 className="font-mono text-sm uppercase tracking-widest text-muted-foreground">
-            2. Chunk Distribution
+            2. Encryption and storage
           </h3>
           <p>
-            Encrypted data is segmented into optimized chunks to comply with
-            infrastructure constraints. Upload sessions are resumable and
-            state-aware.
+            The server encrypts each chunk with AES-256-GCM. The bot posts the encrypted attachment to one configured Discord channel.
           </p>
 
           <h3 className="font-mono text-sm uppercase tracking-widest text-muted-foreground">
@@ -66,8 +63,7 @@ const Documentation = () => {
       <section className="space-y-5">
         <h2 className="text-xl tracking-tight">Access Model</h2>
         <p>
-          Object access is controlled via scoped tokens. Tokens may include
-          expiration constraints and can be revoked at any time.
+          Owners can preview or download their private files. Public download links can expire and owners can revoke them.
         </p>
         <p>
           Direct storage endpoints are never exposed to external consumers.
@@ -83,11 +79,11 @@ const Documentation = () => {
         </p>
 
         <div className="rounded-lg border border-border bg-muted/30 p-6 font-mono text-xs">
-{`POST   /api/upload/init
-POST   /api/upload/chunk
-GET    /api/object/:id
-POST   /api/share/create
-DELETE /api/object/:id`}
+{`POST   /api/files/upload/init
+POST   /api/files/upload/chunk
+GET    /api/files/download/:fileId
+POST   /api/files/share/create
+DELETE /api/files/delete`}
         </div>
 
         <p className="text-sm text-muted-foreground">
@@ -100,12 +96,10 @@ DELETE /api/object/:id`}
       <section className="space-y-5">
         <h2 className="text-xl tracking-tight">Infrastructure Compliance</h2>
         <p>
-          The system actively monitors API responses and adapts request pacing
-          to remain compliant with infrastructure constraints.
+          Discord API rate limits can delay transfers.
         </p>
         <p>
-          Rate compliance, retry strategies, and channel distribution logic are
-          abstracted within the orchestration layer.
+          CordBin uses the Discord client library to post and delete messages.
         </p>
       </section>
 

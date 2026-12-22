@@ -1,96 +1,161 @@
-// components/layout/HowItWorks.tsx
-import React from "react";
-import w1 from "../../assets/w1.png";
-import w2 from "../../assets/w2.png";
-import w3 from "../../assets/w3.png";
-const steps = [
-  {
-    stepLabel: "Step 1",
-    title: "Encrypt & Chunk",
-    description:
-      "Objects are encrypted client-side using AES-256-GCM, then split into optimized chunks for resilient transfer.",
-    bgImage: "https://dummyimage.com/1200x900/cfcfcf/000000",
-    panelImage: w1,
-  },
-  {
-    stepLabel: "Step 2",
-    title: "Distributed Upload",
-    description:
-      "Chunks are distributed across multiple Discord channels with intelligent rate-limit handling to prevent API bans and maximize throughput.",
-    bgImage: "https://dummyimage.com/1200x900/cfcfcf/000000",
-    panelImage: w2,
-  },
-  {
-    stepLabel: "Step 3",
-    title: "Secure Retrieval",
-    description:
-      "Encrypted chunks are streamed and reassembled on demand, with token-based access control and on-the-fly decryption.",
-    bgImage: "https://dummyimage.com/1200x900/cfcfcf/000000",
-    panelImage: w3,
-  },
-];
+import { useState } from "react";
+import { Database, HardDrive } from "lucide-react";
+import workflow from "../../assets/workflow.svg";
 
-const HowItWorks = () => {
+const CHUNK_MIB = 8;
+const exampleSizes = [12, 20, 28];
+
+// Each viewport isolates one illustration on the 2:1 Recraft sheet.
+const artwork = {
+  split: { x: 145, width: 246 },
+  store: { x: 400, width: 268 },
+  stream: { x: 670, width: 200 },
+};
+
+function Illustration({ stage }) {
+  const { x, width } = artwork[stage];
+  const displayWidth = width * 158 / 270;
   return (
-    <div className="relative border border-black/12 bg-[#f3f3f2] px-6 py-10 sm:px-8 sm:py-12 lg:px-10 lg:py-14">
-      {/* Panel corner brackets */}
-      <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-10">
-        <span className="absolute left-0 top-0 h-3.5 w-3.5 border-l border-t border-black/30" />
-        <span className="absolute right-0 top-0 h-3.5 w-3.5 border-r border-t border-black/30" />
-        <span className="absolute bottom-0 left-0 h-3.5 w-3.5 border-b border-l border-black/30" />
-        <span className="absolute bottom-0 right-0 h-3.5 w-3.5 border-b border-r border-black/30" />
-      </span>
+    <svg x={180 - displayWidth / 2} y="14" width={displayWidth} height="158"
+      viewBox={`${x} 120 ${width} 270`} overflow="hidden">
+      <image href={workflow} width="1024" height="512" />
+    </svg>
+  );
+}
 
-      <div className="mb-6 inline-flex items-center gap-2 font-mono text-xs text-black/50">
-        <span className="h-3.5 w-[4px] bg-black/40" />
-        <span>How it works</span>
-      </div>
+function Connections({ count, reverse }) {
+  return (
+    <g stroke="#515151" strokeWidth="1.2" fill="none" strokeLinejoin="round">
+      <path d="M180 177V197" />
+      {reverse && <path d="M175 183l5-6 5 6" />}
+      {Array.from({ length: count }, (_, i) => {
+        const x = 24 + (i + 0.5) * 312 / count;
+        return (
+          <g key={i}>
+            <path d={`M180 197 H${x} V218`} />
+            {!reverse && <path d={`M${x-5} 212l5 6 5-6`} />}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
 
-      <h2 className="max-w-[700px] text-[2.4rem] sm:text-[3rem] lg:text-[3.6rem] leading-[0.95] tracking-[-0.04em] text-black/90">
-        From upload to sharing
-        <br className="hidden sm:block" />— simple, controlled, and trackable
-      </h2>
+function FileDiagram({ chunks, stream = false }) {
+  const spacing = 312 / chunks.length;
+  return (
+    <>
+      <Illustration stage={stream ? "stream" : "split"} />
+      <Connections count={chunks.length} reverse={stream} />
+      {chunks.map((size, i) => (
+        <g key={i} transform={`translate(${24 + (i + 0.5) * spacing} 239)`}>
+          <rect x={-spacing / 2 + 4} y="-17" width={spacing - 8} height="34"
+            fill={stream ? "#191919" : "#eff0ff"} stroke={stream ? "#191919" : "#5865f2"} />
+          <text y="5" fill={stream ? "white" : "#303caa"}>
+            {stream ? `Part 0${i + 1}` : `${size} MiB`}
+          </text>
+        </g>
+      ))}
+    </>
+  );
+}
 
-      <div className="mt-10 grid gap-3 lg:grid-cols-3">
-        {steps.map((item, idx) => (
-          <article key={idx} className="relative border border-black/12 bg-[#f5f5f4]">
-            {/* Card corner brackets */}
+function StoreChunks({ count }) {
+  return (
+    <>
+      <Illustration stage="store" />
+      <Connections count={2} />
+      <g transform="translate(28 222)">
+        <rect width="148" height="51" fill="white" stroke="#888" />
+        <HardDrive x="29" y="7" size={16} strokeWidth={1.6} />
+        <text x="85" y="20">Discord</text>
+        <text x="74" y="40" fill="#303caa">{count} chunks</text>
+      </g>
+      <g transform="translate(184 222)">
+        <rect width="148" height="51" fill="white" stroke="#888" />
+        <Database x="29" y="7" size={16} strokeWidth={1.6} />
+        <text x="85" y="20">MongoDB</text>
+        <text x="74" y="40" fill="#303caa">{count} message IDs</text>
+      </g>
+    </>
+  );
+}
+
+export default function HowItWorks() {
+  const [size, setSize] = useState(20);
+  const chunks = Array.from({ length: Math.ceil(size / CHUNK_MIB) }, (_, i) =>
+    Math.min(CHUNK_MIB, size - i * CHUNK_MIB)
+  );
+  const steps = [
+    {
+      title: "Split the file",
+      diagram: <FileDiagram chunks={chunks} />,
+      description: `Your browser splits this ${size} MiB video into ${chunks.length} chunks of up to ${CHUNK_MIB} MiB each. If the upload stops, only missing chunks need to be sent again.`,
+    },
+    {
+      title: "Encrypt and store",
+      diagram: <StoreChunks count={chunks.length} />,
+      description: "CordBin’s server encrypts each chunk before sending it to Discord. MongoDB records the message IDs so CordBin can find the chunks later.",
+    },
+    {
+      title: "Stream the video",
+      diagram: <FileDiagram chunks={chunks} stream />,
+      description: "When you open the video, CordBin retrieves the chunks in order, decrypts them on the server and streams them to your browser.",
+    },
+  ];
+
+  return (
+    <section id="how-it-works" aria-labelledby="workflow-heading" className="corner-bracket bg-[var(--landing-section)] px-4 py-9 text-neutral-950 sm:px-8 sm:py-12 lg:px-10 lg:py-14">
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-6 lg:mb-10">
+        <div>
+          <div className="mb-6 flex items-center gap-2 font-mono text-xs text-black/55">
+            <span className="h-3.5 w-1 bg-black/40" />
+            How it works
+          </div>
+          <h2 id="workflow-heading" className="text-[clamp(1.85rem,4.2vw,3.6rem)]">
+            From upload<br />to playback
+          </h2>
+        </div>
+        <fieldset>
+          <legend className="mb-3 font-mono text-xs text-black/65">Example video size</legend>
+          <div className="flex border border-black/20 bg-white">
+            {exampleSizes.map(value => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={size === value}
+                onClick={() => setSize(value)}
+                className="cursor-pointer px-3 py-3 font-mono text-xs transition-colors hover:bg-black/5 focus-visible:z-10 aria-pressed:bg-black aria-pressed:text-white sm:px-5 sm:text-sm"
+              >
+                {value} MiB
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      </header>
+      <ol className="grid gap-3 lg:grid-cols-3">
+        {steps.map(({ title, diagram, description }, index) => (
+          <li key={title} className="relative grid border border-black/12 bg-[var(--landing-panel)] sm:grid-cols-2 lg:block">
             <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-10">
-              <span className="absolute left-0 top-0 h-3.5 w-3.5 " />
-              <span className="absolute right-0 top-0 h-3.5 w-3.5 " />
+              <span className="absolute left-0 top-0 h-3.5 w-3.5 border-l border-t !border-black/50" />
+              <span className="absolute right-0 top-0 h-3.5 w-3.5 border-r border-t !border-black/50" />
               <span className="absolute bottom-0 left-0 h-3.5 w-3.5 border-b border-l !border-black/50" />
               <span className="absolute bottom-0 right-0 h-3.5 w-3.5 border-b border-r !border-black/50" />
             </span>
-
-
-            <div className="relative h-[290px] overflow-hidden border-b border-black/10">
-              <img
-                src={item.panelImage}
-                alt="Step visual"
-                className="absolute inset-0 h-full w-full object-cover"
-              />
+            <div className="grid place-items-center border-b border-black/10 bg-background sm:border-r sm:border-b-0 lg:border-r-0 lg:border-b"
+              style={{ backgroundImage: "radial-gradient(var(--landing-dot) .8px, transparent 1px)", backgroundSize: "16px 16px" }}>
+              <svg aria-hidden="true" viewBox="0 0 360 292" className="w-full max-w-[465px] font-mono text-[14px] mix-blend-multiply" textAnchor="middle">
+                {diagram}
+              </svg>
             </div>
-
-            {/* Text block */}
-            <div className="px-5 py-5 sm:px-6">
-              <div className="mb-2 inline-flex items-center gap-2 font-mono text-xs text-black/45">
-                <span className="h-3 w-[2px] bg-black/25" />
-                <span>{item.stepLabel}</span>
-              </div>
-
-              <h3 className="text-xl sm:text-2xl font-medium leading-snug tracking-[-0.03em] text-black/90">
-                {item.title}
-              </h3>
-
-              <p className="mt-2 text-sm sm:text-base leading-relaxed text-black/55">
-                {item.description}
-              </p>
+            <div className="p-5 sm:p-6">
+              <div className="mb-2 font-mono text-xs text-black/55">Step 0{index + 1}</div>
+              <h3 className="text-xl tracking-tight sm:text-2xl">{title}</h3>
+              <p aria-live={index === 0 ? "polite" : undefined} className="mt-2 text-sm leading-relaxed text-black/65 xl:text-base">{description}</p>
             </div>
-          </article>
+          </li>
         ))}
-      </div>
-    </div>
+      </ol>
+    </section>
   );
-};
-
-export default HowItWorks;
+}

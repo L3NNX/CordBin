@@ -18,8 +18,7 @@ const Terms = () => {
         <h2 className="text-xl tracking-tight">1. Service Description</h2>
         <p>
           CordBin provides encrypted object storage leveraging Discord
-          infrastructure. Objects are encrypted client‑side and distributed
-          as segmented chunks.
+          infrastructure. Your browser splits files into chunks. CordBin encrypts each chunk on the server with AES-256-GCM and stores it in one configured Discord channel.
         </p>
       </section>
 
@@ -79,8 +78,13 @@ const Terms = () => {
         </p>
       </section>
 
+      <section className="space-y-4">
+        <h2 className="text-xl tracking-tight">8. Contact</h2>
+        <p>For questions about these terms, email <a className="underline" href="mailto:support@cordbin.io">support@cordbin.io</a>.</p>
+      </section>
+
       <p className="font-mono text-xs text-muted-foreground">
-        Effective: {new Date().getFullYear()}
+        Effective: 2026
       </p>
 
     </StaticPageLayout>

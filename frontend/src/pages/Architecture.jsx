@@ -10,17 +10,24 @@ const Architecture = () => {
       <section className="space-y-4">
         <h2 className="text-xl">System Overview</h2>
         <p>
-          CordBin operates as a distributed encrypted object storage layer built on top
-          of Discord’s infrastructure. The system separates encryption, orchestration,
-          distribution, and metadata management into isolated layers.
+          Your browser splits a file into chunks. The CordBin server encrypts them with AES-256-GCM and the bot posts them to one configured Discord channel.
         </p>
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl">Client & Encryption Layer</h2>
+        <h2 className="text-xl">File journey</h2>
+        <div><ol className="file-journey">
+          <li><strong>Chunk</strong>Browser splits the file into parts of up to 8 MiB.</li>
+          <li><strong>Encrypt</strong>The server encrypts each part.</li>
+          <li><strong>Distribute</strong>The bot posts an attachment to its configured channel.</li>
+          <li><strong>Index metadata</strong>MongoDB records the message ID and IV for each part.</li>
+        </ol></div>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl">Server encryption</h2>
         <p>
-          Objects are encrypted client-side using authenticated AES‑256‑GCM before
-          leaving the user’s device. Discord never stores unencrypted file data.
+          The server derives a key for each file from its master key. Each chunk gets its own IV, which the server records in MongoDB.
         </p>
       </section>
 
@@ -35,9 +42,7 @@ const Architecture = () => {
       <section className="space-y-4">
         <h2 className="text-xl">Distribution & API Compliance</h2>
         <p>
-          CordBin distributes encrypted chunks across multiple channels while
-          respecting global and bucket-level API limits. Adaptive request pacing
-          ensures stability under sustained load.
+          The bot sends each attachment to the same channel. Transfers depend on the Discord API and can pause or fail.
         </p>
       </section>
 

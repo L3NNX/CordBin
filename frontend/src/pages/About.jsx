@@ -14,10 +14,7 @@ const About = () => {
         </p>
 
         <p>
-          Instead of building another file hosting service, the goal was to
-          design a controlled, encrypted distribution engine that respects
-          rate limits, abstracts infrastructure constraints, and keeps data
-          encrypted at every stage.
+          The goal was to let people resume interrupted transfers and share files while keeping their contents encrypted on Discord.
         </p>
 
         <p>
@@ -30,12 +27,12 @@ const About = () => {
       <section className="space-y-6">
         <h2 className="text-xl tracking-tight">Principles</h2>
 
-        <ul className="space-y-3 text-muted-foreground">
-          <li>• Encrypt first. Always.</li>
-          <li>• Abstract infrastructure limits responsibly.</li>
-          <li>• Design for failure and recovery.</li>
-          <li>• Prefer control over convenience.</li>
-        </ul>
+        <div><ol className="principle-list">
+          <li>Encrypt before storage.</li>
+          <li>Abstract infrastructure limits responsibly.</li>
+          <li>Design for failure and recovery.</li>
+          <li>Prefer control over convenience.</li>
+        </ol></div>
       </section>
 
       <section className="space-y-6">

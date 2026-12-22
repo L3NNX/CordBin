@@ -14,18 +14,27 @@ import Status from "./pages/Status";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 import Contact from "./pages/Contact";
+import Changelog from "./pages/Changelog";
+import Cookies from "./pages/Cookies";
 import ProtectedRoute from "./hooks/ProtectedRoute";
 
 function App() {
   return (
-    <ThemeProvider 
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
+  );
+}
+
+function AppRoutes() {
+  return (
+    <ThemeProvider
       attribute="class" 
       defaultTheme="light" 
       enableSystem={false}
       disableTransitionOnChange
     >
       <div className="min-h-screen bg-background text-foreground">
-        <BrowserRouter>
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/login" element={<AuthPage />} />
@@ -47,8 +56,9 @@ function App() {
   <Route path="/privacy" element={<Privacy />} />
   <Route path="/terms" element={<Terms />} />
   <Route path="/contact" element={<Contact />} />
+  <Route path="/changelog" element={<Changelog />} />
+  <Route path="/cookies" element={<Cookies />} />
           </Routes>
-        </BrowserRouter>
         <Toaster position="top-right" richColors />
       </div>
     </ThemeProvider>

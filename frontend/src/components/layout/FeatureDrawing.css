@@ -1,0 +1,125 @@
+.feature-drawing {
+  container-type: inline-size;
+  background: radial-gradient(var(--landing-dot) .8px, transparent 1px) 0 0 / 16px 16px, hsl(var(--background));
+}
+
+.system-map {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 20% 18% 24% 18% 20%;
+  grid-template-rows: repeat(4, 100px);
+  width: min(86%, 1080px);
+  margin: 0 auto 24px;
+}
+
+.system-node {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  text-align: center;
+  line-height: 1.25;
+  font-size: clamp(16px, 1.6cqw, 20px);
+}
+
+/* One Recraft SVG sheet, with a separate viewport for each illustration. */
+.system-node::before {
+  content: "";
+  width: var(--art-size, 116px);
+  aspect-ratio: 1;
+  background: url("../../assets/architecture.svg") var(--art-position) / 272% no-repeat;
+  mix-blend-mode: multiply;
+}
+.node-client { grid-area: 2 / 1 / 4; --art-position: 13% 14%; --art-size: 144px; }
+.node-api { grid-area: 2 / 3 / 4; --art-position: 86% 14.5%; --art-size: 164px; }
+.node-files { grid-area: 1 / 5 / 3; --art-position: 13% 86%; }
+.node-metadata { grid-area: 3 / 5 / 5; --art-position: 84.5% 86%; }
+
+.wire {
+  position: relative;
+  align-self: stretch;
+  color: #444;
+}
+.wire-client { grid-area: 2 / 2 / 4; }
+.wire-files { grid-area: 2 / 4; }
+.wire-metadata { grid-area: 3 / 4; }
+.wire svg { width: 100%; height: 100%; overflow: visible; }
+.wire path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+.wire::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  transform: translateY(-50%);
+  border: 5px solid transparent;
+  border-left: 8px solid currentColor;
+  border-right: none;
+}
+.wire-metadata::after { top: 100%; }
+.wire-client::after { top: 50%; }
+.wire.returning::after {
+  right: auto;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%) rotate(180deg);
+}
+.wire-files.returning::after { top: 100%; }
+.wire-metadata.returning::after { top: 0; }
+.wire.inactive { color: #aaa; }
+.wire.inactive path { stroke-dasharray: 2 3; }
+.wire.inactive::after { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .node-api span { animation: operation-in 260ms ease-out; }
+}
+
+@keyframes operation-in {
+  from { opacity: 0; transform: translateY(3px); }
+}
+
+@container (width < 800px) {
+  .system-map {
+    width: 94%;
+    max-width: 532px;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: 126px 40px 158px min(23.5cqw, 133px) 126px;
+    margin: 24px auto;
+  }
+  .system-node { --art-size: 74px; gap: 4px; font-size: 16px; }
+  .node-client, .node-api { grid-area: 1 / 1 / 2 / 5; width: min(78%, 228px); justify-self: center; }
+  .node-api { grid-row: 3; --art-size: 88px; }
+  .node-files { grid-area: 5 / 1 / 6 / 3; margin-right: 4px; }
+  .node-metadata { grid-area: 5 / 3 / 6 / 5; margin-left: 4px; }
+  .wire-client { grid-area: 2 / 1 / 3 / 5; }
+  .wire-client svg { display: none; }
+  .wire-client::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    height: 100%;
+    border-left: 1px solid;
+  }
+  .wire-files { grid-area: 4 / 2; }
+  .wire-metadata { grid-area: 4 / 3; }
+  .wire svg { transform: matrix(0, 1, 1, 0, 0, 0); }
+  .wire::after { top: 100%; left: 50%; right: auto; transform: translate(-50%, -90%) rotate(90deg); }
+  .wire-files::after { left: 0; }
+  .wire-metadata::after { left: 100%; }
+  .wire.returning::after { top: 0; left: 50%; transform: translate(-50%, -10%) rotate(-90deg); }
+  .wire-files.returning::after { left: 100%; }
+  .wire-metadata.returning::after { left: 0; }
+  .system-node span { font-size: clamp(10px, 3.4cqw, 12px); }
+}
+
+.dark .landing-page .system-node::before,
+.dark .landing-page #how-it-works svg.mix-blend-multiply {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}
+.dark .landing-page .wire { color: #ccc; }
+.dark .landing-page .wire.inactive { color: #777; }

@@ -1,213 +1,141 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
-import { ShieldCheck, Code, Activity, SquareCheckBig } from "lucide-react";
-import { Button } from "../ui/button";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowUpRight, Layers3, Link2, LockKeyhole, Waves } from "lucide-react";
+import FeatureDrawing from "./FeatureDrawing";
 
-import feature from "../../assets/feature.png";
-const featureList = [
+const features = [
   {
-    icon: ShieldCheck,
-    title: "Client-Side AES-256-GCM Encryption",
-    description:
-      "All objects are encrypted before upload using AES-256-GCM, ensuring data confidentiality even across third-party infrastructure.",
+    icon: LockKeyhole,
+    title: "File encryption",
+    description: "CordBin encrypts each chunk with AES-256-GCM before storing it on Discord.",
+    client: "Chunks up to 8 MiB",
+    operation: "Encrypt chunks",
+    storage: "Encrypted chunks",
+    metadata: "Chunk locations",
   },
   {
-    icon: Code,
-    title: "Resumable Chunked Uploads",
-    description:
-      "Large files are split into secure chunks with automatic retry and resume support for unstable network conditions.",
+    icon: Layers3,
+    title: "Resumable uploads",
+    description: "If an upload stops, select the same file again to send only the missing chunks.",
+    client: "Missing chunks",
+    operation: "Resume upload",
+    storage: "New chunks",
+    metadata: "Upload progress",
   },
   {
-    icon: Activity,
-    title: "Streaming Decryption",
-    description:
-      "Download and preview encrypted objects with on-the-fly decryption, without exposing raw storage data.",
+    icon: Waves,
+    title: "Streaming decryption",
+    description: "Start a preview or download while CordBin decrypts one chunk at a time.",
+    client: "File stream",
+    operation: "Decrypt chunks",
+    storage: "Encrypted chunks",
+    metadata: "Chunk order",
+    reverse: true,
   },
   {
-    icon: SquareCheckBig,
-    title: "Token-Based Access Control",
-    description:
-      "Generate secure, time‑limited access tokens for sharing encrypted objects without revealing internal storage structure.",
+    icon: Link2,
+    title: "Share links",
+    description: "Choose when a link expires or revoke it whenever you need to.",
+    client: "Shared link",
+    operation: "Check access",
+    metadata: "Token and expiry",
   },
 ];
-const INTERVAL_MS = 3500;
 
-// One bar per feature item — manages its own Web Animations API instance
-const ProgressBar = ({ active, paused }) => {
-  const ref = useRef(null);
-  const animRef = useRef(null);
+const ROTATION_MS = 3500;
+
+function FeatureProgress({ running, selected, onSelect }) {
+  const bar = useRef(null);
+  const elapsed = useRef(0);
 
   useEffect(() => {
-    if (!ref.current) return;
-
-    animRef.current?.cancel();
-
-    if (!active) {
-      ref.current.style.width = "0%";
-      return;
+    if (!running) return;
+    const line = bar.current;
+    let frame;
+    let previous = performance.now();
+    function tick(now) {
+      elapsed.current += Math.max(0, now - previous);
+      previous = now;
+      const progress = Math.min(elapsed.current / ROTATION_MS, 1);
+      line.style.transform = `scaleX(${progress})`;
+      if (progress === 1) {
+        onSelect((selected + 1) % features.length);
+      } else {
+        frame = requestAnimationFrame(tick);
+      }
     }
-
-    animRef.current = ref.current.animate(
-      [{ width: "0%" }, { width: "100%" }],
-      { duration: INTERVAL_MS, easing: "linear", fill: "forwards" }
-    );
-
-    if (paused) animRef.current.pause();
-
-    return () => animRef.current?.cancel();
-  }, [active]);
-
-  useEffect(() => {
-    if (!animRef.current) return;
-    if (paused) animRef.current.pause();
-    else animRef.current.play();
-  }, [paused]);
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [running, selected, onSelect]);
 
   return (
-    <div
-      ref={ref}
-      className="absolute bottom-0 left-0 h-0.5 bg-foreground"
-      style={{ width: "0%" }}
+    <span
+      ref={bar}
+      aria-hidden="true"
+      className="feature-progress absolute inset-x-0 top-0 h-0.5 origin-left bg-black"
+      style={{ transform: "scaleX(0)" }}
     />
   );
-};
+}
 
-const Features = () => {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const intervalRef = useRef(null);
+export default function Features() {
+  const [selected, setSelected] = useState(0);
+  const [visible, setVisible] = useState(false);
+  const panel = useRef(null);
 
-  const startTimer = useCallback(() => {
-    clearInterval(intervalRef.current);
-    intervalRef.current = setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % featureList.length);
-    }, INTERVAL_MS);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      setVisible(entry.isIntersecting);
+    });
+    observer.observe(panel.current);
+    return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
-    startTimer();
-    return () => clearInterval(intervalRef.current);
-  }, [startTimer]);
-
-  useEffect(() => {
-    if (paused) clearInterval(intervalRef.current);
-    else startTimer();
-    return () => clearInterval(intervalRef.current);
-  }, [paused, startTimer]);
-
-  const handleClick = (i) => {
-    setActiveIndex(i);
-    startTimer();
-  };
-
   return (
-    <div className="relative border border-border bg-secondary p-6 sm:p-8 lg:p-10">
-
-      {/* Corner brackets */}
-      <span className="pointer-events-none absolute inset-0 z-10">
-        <span className="absolute left-0 top-0 h-3.5 w-3.5 border-l border-t border-foreground/40" />
-        <span className="absolute right-0 top-0 h-3.5 w-3.5 border-r border-t border-foreground/40" />
-        <span className="absolute bottom-0 left-0 h-3.5 w-3.5 border-b border-l border-foreground/40" />
-        <span className="absolute bottom-0 right-0 h-3.5 w-3.5 border-b border-r border-foreground/40" />
-      </span>
-
-      {/* Header */}
-      <div className="grid gap-8 lg:grid-cols-[1fr_340px] lg:gap-10">
+    <section id="features" aria-labelledby="features-heading" className="corner-bracket bg-[var(--landing-section)] px-4 py-9 text-neutral-950 sm:px-8 sm:py-12 lg:px-10 lg:py-14">
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-5 lg:mb-10">
         <div>
-          <div className="mb-6 inline-flex items-center gap-2 font-mono text-xs text-foreground/50">
-            <span className="h-3.5 w-[4px] bg-foreground/40" />
-            <span>Features</span>
+          <div className="mb-6 flex items-center gap-2 font-mono text-xs text-black/55">
+            <span className="h-3.5 w-1 bg-black/40" />
+            Features
           </div>
-          <h2 className="max-w-[700px] text-[2.4rem] sm:text-[2.8rem] lg:text-[3.3rem] leading-[0.95] tracking-[-0.04em] font-normal">
-            Built for resilient
-            <br className="hidden sm:block" />
-            object distribution
+          <h2 id="features-heading" className="text-[clamp(1.85rem,4.2vw,3.6rem)]">
+            How CordBin stores<br />and shares your files
           </h2>
         </div>
+        <Link to="/architecture" className="corner-bracket inline-flex items-center gap-3 bg-white px-4 py-2.5 font-mono text-sm transition-colors hover:bg-black hover:text-white">
+          View architecture <ArrowUpRight size={16} />
+        </Link>
+      </header>
 
-        <div className="lg:pt-14">
-          <p className="max-w-[320px] text-base sm:text-lg leading-relaxed text-foreground/60">
-            Encrypted object storage powered by Discord infrastructure, designed for secure distribution and controlled access.
-          </p>
-          <div className="mt-6">
-            <Button variant="corner">View Architecture</Button>
-          </div>
+      <div ref={panel} className="border border-black/15">
+        <FeatureDrawing feature={features[selected]} />
+        <div className="grid grid-cols-2 gap-px border-t border-black/15 bg-black/10 lg:grid-cols-4">
+          {features.map((feature, index) => (
+            <button
+              type="button"
+              key={feature.title}
+              aria-pressed={selected === index}
+              aria-controls="feature-drawing"
+              onClick={() => setSelected(index)}
+              className="group relative flex cursor-pointer flex-col items-start gap-2 bg-[var(--landing-panel)] p-3 text-left transition-colors hover:bg-white focus-visible:z-10 aria-pressed:bg-white sm:p-6"
+            >
+              {selected === index && (
+                <FeatureProgress running={visible} selected={index} onSelect={setSelected} />
+              )}
+              <span className="mb-1 flex w-full items-center justify-between text-black/55 group-aria-pressed:text-black">
+                <feature.icon aria-hidden="true" size={19} strokeWidth={1.65} />
+                <span aria-hidden="true" className="font-mono text-xs">0{index + 1}</span>
+              </span>
+              <span className="text-base font-medium leading-snug tracking-tight sm:text-lg">{feature.title}</span>
+              <span className="hidden text-sm leading-relaxed text-black/65 sm:block">{feature.description}</span>
+            </button>
+          ))}
         </div>
+        <p className="min-h-28 border-t border-black/10 bg-white p-4 text-sm leading-relaxed text-black/70 sm:hidden">
+          {features[selected].description}
+        </p>
       </div>
-
-      {/* Feature list + image */}
-      <div className="mt-10 grid gap-3 lg:grid-cols-[1fr_1.5fr] lg:items-stretch">
-
-        <div className="flex h-full flex-col gap-3">
-          {featureList.map((feature, i) => {
-            const isActive = activeIndex === i;
-            const Icon = feature.icon;
-
-            return (
-              <button
-                key={i}
-                onClick={() => handleClick(i)}
-                onMouseEnter={() => setPaused(true)}
-                onMouseLeave={() => setPaused(false)}
-                className="flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                <article
-                  className={`relative h-full overflow-hidden border bg-card px-6 py-7 sm:px-8 transition-colors duration-200 ${isActive ? "border-foreground/20" : "border-border hover:border-foreground/15"
-                    }`}
-                >
-                  {/* Corner marks */}
-                  <span className="pointer-events-none absolute inset-0 z-10">
-                    <span className="absolute left-0 top-0 h-3.5 w-3.5 border-l border-t !border-black" />
-                    <span className="absolute right-0 top-0 h-3.5 w-3.5 border-r border-t !border-black" />
-                    <span className="absolute bottom-0 left-0 h-3.5 w-3.5 border-b border-l !border-black" />
-                    <span className="absolute bottom-0 right-0 h-3.5 w-3.5 border-b border-r !border-black" />
-                  </span>
-
-                  <div className="flex items-start gap-4">
-                    <Icon
-                      className={`mt-1 size-5 shrink-0 transition-colors duration-200 ${isActive ? "text-foreground/70" : "text-foreground/30"
-                        }`}
-                    />
-                    <div className="flex-1">
-                      <h3
-                        className={`text-base sm:text-lg font-medium leading-snug transition-colors duration-200 ${isActive ? "text-foreground" : "text-foreground/40"
-                          }`}
-                      >
-                        {feature.title}
-                      </h3>
-
-                      <div
-                        className={`overflow-hidden transition-all duration-300 ease-out ${isActive ? "max-h-24 opacity-100 mt-2" : "max-h-0 opacity-0"
-                          }`}
-                      >
-                        <p className="text-sm sm:text-base leading-relaxed text-foreground/55">
-                          {feature.description}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Track */}
-                  <div className="absolute bottom-0 left-0 h-[2px] w-full bg-foreground/[0.06]">
-                    <ProgressBar active={isActive} paused={paused} />
-                  </div>
-                </article>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Image panel */}
-        <div className="relative border border-border p-4">
-           <img
-                        src={feature}
-                        alt="Encrypted Storage Console Preview"
-                        className="h-full w-full object-contain"
-                        draggable={false}
-                      />
-        </div>
-      </div>
-    </div>
+    </section>
   );
-};
-
-export default Features;
+}

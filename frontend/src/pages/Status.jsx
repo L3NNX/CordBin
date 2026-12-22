@@ -9,27 +9,27 @@ const Status = () => {
 
       {/* Current Status */}
       <section className="space-y-6">
-        <h2 className="text-xl tracking-tight">Current System State</h2>
+        <h2 className="text-xl tracking-tight">Service components</h2>
 
         <div className="space-y-3 font-mono text-sm">
           <div className="flex justify-between">
             <span>Encrypted Storage Layer</span>
-            <span className="text-emerald-500">Operational</span>
+            <span className="text-muted-foreground">No live reading</span>
           </div>
 
           <div className="flex justify-between">
             <span>Metadata Registry</span>
-            <span className="text-emerald-500">Operational</span>
+            <span className="text-muted-foreground">No live reading</span>
           </div>
 
           <div className="flex justify-between">
-            <span>Rate Limit Manager</span>
-            <span className="text-emerald-500">Monitoring</span>
+            <span>Discord client</span>
+            <span className="text-muted-foreground">No live reading</span>
           </div>
 
           <div className="flex justify-between">
             <span>Discord API Dependency</span>
-            <span className="text-emerald-500">Operational</span>
+            <span className="text-muted-foreground">No live reading</span>
           </div>
         </div>
       </section>
@@ -48,7 +48,7 @@ const Status = () => {
       <section className="space-y-5">
         <h2 className="text-xl tracking-tight">Recent Incidents</h2>
         <p className="text-muted-foreground">
-          No incidents reported.
+          An incident history is unavailable.
         </p>
       </section>
 
@@ -56,14 +56,11 @@ const Status = () => {
       <section className="space-y-5">
         <h2 className="text-xl tracking-tight">Uptime</h2>
         <p>
-          Monitoring and infrastructure metrics are continuously observed to
-          maintain stability and compliance.
+          The backend health endpoint reports its own process uptime.
         </p>
       </section>
 
-      <p className="font-mono text-xs text-muted-foreground">
-        Last updated: {new Date().toLocaleString()}
-      </p>
+
 
     </StaticPageLayout>
   );

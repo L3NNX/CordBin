@@ -42,7 +42,7 @@ const ArchitectureDiagram = () => {
           Client
         </text>
         <text x="145" y="320" textAnchor="middle" fontSize="10" fill="gray">
-          Upload / Download
+          Split into 8 MiB chunks
         </text>
 
         {/* ENCRYPTION */}
@@ -55,7 +55,7 @@ const ArchitectureDiagram = () => {
           AES‑256‑GCM
         </text>
         <text x="390" y="290" textAnchor="middle" fontSize="10" fill="gray">
-          Client‑Side Encryption
+          Server encryption
         </text>
 
         {/* CHUNK ORCHESTRATOR */}
@@ -65,10 +65,10 @@ const ArchitectureDiagram = () => {
           rx="6"
         />
         <text x="660" y="260" textAnchor="middle" fontSize="13" fontFamily="monospace">
-          Chunk Orchestrator
+          Upload session
         </text>
         <text x="660" y="280" textAnchor="middle" fontSize="10" fill="gray">
-          9.5MB Blocks · Resume Support
+          Track completed chunks
         </text>
 
         {/* METADATA */}
@@ -91,20 +91,20 @@ const ArchitectureDiagram = () => {
           rx="6"
         />
         <text x="390" y="415" textAnchor="middle" fontSize="13" fontFamily="monospace">
-          Rate Limit Manager
+          Discord client
         </text>
         <text x="390" y="435" textAnchor="middle" fontSize="10" fill="gray">
-          Global + Bucket Tracking
+          Message upload
         </text>
 
-        {/* CHANNEL POOL */}
+        {/* STORAGE CHANNEL */}
         <rect x="820" y="230" width="160" height="100"
           fill="hsl(var(--card))"
           stroke="currentColor"
           rx="6"
         />
         <text x="900" y="270" textAnchor="middle" fontSize="13" fontFamily="monospace">
-          Channel Pool
+          Storage channel
         </text>
 
         {/* DISCORD API */}

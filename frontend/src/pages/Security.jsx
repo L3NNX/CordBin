@@ -9,24 +9,36 @@ const Security = () => {
 
       {/* Encryption */}
       <section className="space-y-5">
-        <h2 className="text-xl tracking-tight">Client-Side Encryption</h2>
+        <h2 className="text-xl tracking-tight">Server-side encryption</h2>
         <p>
-          All objects uploaded to CordBin are encrypted client‑side using
-          AES‑256‑GCM before transmission. Encrypted chunks are the only data
-          stored on Discord infrastructure.
+          The browser sends chunks to CordBin. The server encrypts each one with AES-256-GCM before sending it to Discord.
         </p>
         <p>
-          Encryption occurs prior to chunk segmentation, ensuring no plaintext
-          data is persisted externally.
+          The master key comes from the server environment. CordBin derives file keys in memory and stores each chunk’s IV with its MongoDB metadata.
         </p>
       </section>
 
       {/* Access Model */}
       <section className="space-y-5">
+        <h2 className="text-xl tracking-tight">What the bot sends to Discord</h2>
+        <div className="storage-visibility">
+          <div><h3>Discord can see</h3><ul>
+            <li>Encrypted bytes and the attachment size.</li>
+            <li>A randomized filename such as <code>a1b2c3d4e5f6_1.enc</code> and a message such as <code>chunk_1</code>.</li>
+            <li>The bot, channel, message ID and upload time.</li>
+          </ul></div>
+          <div><h3>Discord cannot see</h3><ul>
+            <li>The plaintext contents or encryption keys in the upload.</li>
+            <li>The original filename, declared file type or CordBin owner ID in the posted message.</li>
+            <li>The per-chunk IV or the file’s sharing settings in the attachment.</li>
+          </ul></div>
+        </div>
+      </section>
+
+      <section className="space-y-5">
         <h2 className="text-xl tracking-tight">Access Control</h2>
         <p>
-          Retrieval requires a scoped access token. Tokens may include
-          expiration constraints and can be revoked at any time.
+          Private previews and downloads require the owner’s authorization. Anyone with an active share link can download the file until the owner revokes it or its expiry passes.
         </p>
         <p>
           Direct Discord storage endpoints are never exposed to external users.
@@ -37,12 +49,10 @@ const Security = () => {
       <section className="space-y-5">
         <h2 className="text-xl tracking-tight">Rate-Limit Compliance</h2>
         <p>
-          CordBin monitors global and per-route API responses to maintain
-          infrastructure compliance. Adaptive request pacing ensures service
-          continuity while preventing abuse.
+          Uploads and deletions use the Discord client library, which handles API rate limits.
         </p>
         <p>
-          Invalid request detection mechanisms help prevent service disruption.
+          If cleanup fails, the dashboard lets the owner retry the remaining messages.
         </p>
       </section>
 

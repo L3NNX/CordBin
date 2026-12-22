@@ -42,20 +42,19 @@ const Hero = () => {
 
             {/* Description */}
             <p className="mt-4 max-w-[520px] text-muted-foreground text-sm sm:text-base md:text-lg lg:mt-6 lg:text-xl">
-              Store encrypted objects using AES-256-GCM with resumable chunked uploads,
-              streaming decryption, and token-based access control.
+              Your browser splits each file into chunks. CordBin encrypts them on the server, stores them in one Discord channel and lets you share a download link.
             </p>
 
             {/* Buttons */}
             <div className="mt-7 flex flex-wrap gap-3 lg:mt-9 lg:gap-4">
               <button
-                onClick={() => navigate("/dashboard")}
+                onClick={() => navigate("/login")}
                 className="h-10 border border-primary bg-primary px-4 text-sm text-primary-foreground hover:bg-neutral-800"
               >
                 Open Console
               </button>
 
-              <button className="h-10 border border-border bg-background px-4 text-sm hover:bg-muted">
+              <button onClick={() => navigate("/architecture")} className="h-10 border border-border bg-background px-4 text-sm hover:bg-muted">
                 View Architecture
               </button>
             </div>
@@ -96,7 +95,7 @@ const Hero = () => {
         {/* RIGHT PANEL */}
         <div className="relative m-1 min-h-[300px] overflow-hidden sm:min-h-[420px] lg:min-h-[520px]">
 
-          <div className="absolute overflow-hidden border border-border bg-black sm:bottom-8 sm:left-8 sm:top-8 lg:bottom-12 lg:left-0 lg:top-12">
+          <div className="absolute overflow-hidden border border-border bg-[#000] sm:bottom-8 sm:left-8 sm:top-8 lg:bottom-12 lg:left-0 lg:top-12">
             <img
               src={heroGif}
               alt="Encrypted Storage Console Preview"
