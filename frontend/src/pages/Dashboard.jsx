@@ -57,7 +57,6 @@ const loadFiles = async () => {
           type: file.fileType,
           size: file.fileSize,
           uploadedAt: file.uploadDate,
-          thumbnailId: file.thumbnail || null,
           status: file.status || 'complete',
           chunksUploaded: file.chunksUploaded || 0,
           totalChunks: file.totalChunks || 1,

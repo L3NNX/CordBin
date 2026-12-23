@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, raw } from "express";
 import upload from "../utils/multer.js";
 import {
   downloadFile,
@@ -9,6 +9,8 @@ import {
   fileDelete,
   fileDetails,
   previewFile,
+  getThumbnail,
+  saveThumbnail,
   getSharedFileInfo,
   downloadSharedFile,
    createShareLink,      
@@ -26,6 +28,8 @@ router.post("/upload/chunk", verifyJWT, upload.single("chunk"), uploadChunk);
 router.post("/media/:fileId/:action", verifyJWT, issueMediaTicket);
 router.get("/download/:fileId", mediaAuth("download"), downloadFile);
 router.get("/list",verifyJWT, listALlFiles);
+router.get("/thumbnail/:fileId", verifyJWT, getThumbnail);
+router.post("/thumbnail/:fileId", verifyJWT, raw({ type: "image/jpeg", limit: "160kb" }), saveThumbnail);
 router.get("/preview/:fileId", mediaAuth("preview"), previewFile);
 router.delete("/delete",verifyJWT, fileDelete);
 router.post("/filedata", verifyJWT, fileDetails);

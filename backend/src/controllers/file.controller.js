@@ -220,7 +220,9 @@ export const downloadFile = async (req, res) => {
   }
 };
 
-export const streamFileFromDiscord = async (metaData, res) => {
+const CHUNK_BYTES = 8 * 1024 * 1024;
+
+export const streamFileFromDiscord = async (metaData, res, range) => {
   let channel;
   try {
     console.log(`Streaming file: ${metaData.fileName}`);
@@ -241,8 +243,12 @@ export const streamFileFromDiscord = async (metaData, res) => {
       throw new Error("No chunks metadata found");
     }
 
-    // Download and stream all chunks from Discord
-    for (const chunkMetadata of metaData.chunksMetadata) {
+    // A seek only needs the encrypted chunks overlapping the requested bytes.
+    const first = range ? Math.floor(range.start / CHUNK_BYTES) : 0;
+    const last = range ? Math.floor(range.end / CHUNK_BYTES) : metaData.chunksMetadata.length - 1;
+    for (let index = first; index <= last; index++) {
+      if (res.destroyed) return;
+      const chunkMetadata = metaData.chunksMetadata[index];
       try {
         console.log(`Streaming chunk ${chunkMetadata.chunkIndex}...`);
 
@@ -326,7 +332,11 @@ export const streamFileFromDiscord = async (metaData, res) => {
           }
         }
 
-        // Stream chunk directly to response
+        if (res.destroyed) return;
+        if (range) {
+          const offset = index * CHUNK_BYTES;
+          chunkBuffer = chunkBuffer.subarray(Math.max(0, range.start - offset), range.end - offset + 1);
+        }
         if (!res.writableEnded) {
           res.write(chunkBuffer);
         } else {
@@ -356,6 +366,33 @@ export const streamFileFromDiscord = async (metaData, res) => {
   }
 };
 
+function thumbnailOwner(req) {
+  return {
+    _id: req.params.fileId, ownerId: req.userId, status: "complete",
+    fileType: /^(image|video)\//,
+  };
+}
+
+export async function getThumbnail(req, res) {
+  res.set("Cache-Control", "private, no-store");
+  const file = await metaDataModel.findOne(thumbnailOwner(req)).select("thumbnail thumbnailIv");
+  if (!file) return res.sendStatus(404);
+  if (!file.thumbnail) return res.sendStatus(204);
+  const bytes = decryptChunk(file.thumbnail, `thumbnail:${file._id}`, file.thumbnailIv);
+  res.set("X-Content-Type-Options", "nosniff").type("image/jpeg").send(bytes);
+}
+
+export async function saveThumbnail(req, res) {
+  if (!Buffer.isBuffer(req.body) || req.body[0] !== 255 || req.body[1] !== 216) {
+    return res.sendStatus(400);
+  }
+  const { encrypted, iv } = encryptChunk(req.body, `thumbnail:${req.params.fileId.toLowerCase()}`);
+  const result = await metaDataModel.updateOne(thumbnailOwner(req), {
+    $set: { thumbnail: encrypted, thumbnailIv: iv },
+  });
+  res.sendStatus(result.matchedCount ? 204 : 404);
+}
+
 export const previewFile = async (req, res) => {
   const { fileId } = req.params;
 
@@ -368,6 +405,20 @@ export const previewFile = async (req, res) => {
     return res.status(400).json({ message: "File upload is not complete" });
   }
 
+  let range;
+  if (metaData.fileType.startsWith("video/") &&
+      Math.ceil(metaData.fileSize / CHUNK_BYTES) === metaData.chunksMetadata.length) {
+    res.set("Accept-Ranges", "bytes");
+    const ranges = req.range(metaData.fileSize);
+    if (ranges === -1) {
+      return res.status(416).set("Content-Range", `bytes */${metaData.fileSize}`).end();
+    }
+    if (ranges?.type === "bytes" && ranges.length === 1) {
+      [range] = ranges;
+      res.status(206).set("Content-Range", `bytes ${range.start}-${range.end}/${metaData.fileSize}`);
+    }
+    res.set("Content-Length", String(range ? range.end - range.start + 1 : metaData.fileSize));
+  }
   res.setHeader("Content-Security-Policy", "sandbox");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Content-Type", metaData.fileType);
@@ -376,7 +427,7 @@ export const previewFile = async (req, res) => {
     `inline; filename*=UTF-8''${encodeURIComponent(metaData.fileName)}`
   );
 
-  await streamFileFromDiscord(metaData, res);
+  await streamFileFromDiscord(metaData, res, range);
 };
 
 

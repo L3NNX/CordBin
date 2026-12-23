@@ -1,3 +1,4 @@
+import FileThumbnail from "./FileThumbnail";
 import {
   File as FileIcon,
   Image as ImageIcon,
@@ -60,18 +61,7 @@ const FileGrid = ({
           >
             {/* Thumbnail / Icon area */}
             <div className="relative flex h-36 items-center justify-center bg-muted/50">
-              {file.type.startsWith("image/") && file.thumbnailId ? (
-                <img
-                  src={`/files/${file.id}/thumbnail`}
-                  alt={file.name}
-                  className="h-full w-full object-cover"
-                  data-testid={`file-thumbnail-${file.id}`}
-                />
-              ) : (
-                <div className="grid h-12 w-12 place-items-center rounded-xl bg-accent/10">
-                  <Icon className="h-6 w-6 text-accent" />
-                </div>
-              )}
+              <FileThumbnail file={file} fallback={Icon} />
 
               {/* Menu — overlaid top-right, visible on hover */}
               <div className="absolute right-2 top-2">

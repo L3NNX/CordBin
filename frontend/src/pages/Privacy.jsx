@@ -17,7 +17,7 @@ const Privacy = () => {
       <section className="privacy-summary">
         <h2>Your data at a glance</h2>
         <div className="privacy-facts">
-          <div><h3>What is stored</h3><p>Discord holds encrypted chunks. MongoDB holds account details, file metadata and chunk references.</p></div>
+          <div><h3>What is stored</h3><p>Discord holds encrypted chunks. MongoDB holds account details, file metadata, chunk references and encrypted image and video thumbnails.</p></div>
           <div><h3>How logs are used</h3><p>Transfer progress and errors help diagnose failed uploads and downloads. Streaming logs can include the original filename.</p></div>
           <div><h3>How to delete</h3><p>Choose Delete on your file in the dashboard. The server keeps the file record until its Discord messages are confirmed gone.</p></div>
         </div>

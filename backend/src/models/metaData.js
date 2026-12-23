@@ -19,6 +19,8 @@ const metaDataSchema = new mongoose.Schema({
   ownerId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
 
   channelId: String,
+  thumbnail: { type: Buffer, select: false },
+  thumbnailIv: { type: String, select: false },
   totalChunks: { type: Number, required: true },
   status: {
     type: String,

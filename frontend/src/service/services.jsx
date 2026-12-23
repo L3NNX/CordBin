@@ -93,6 +93,15 @@ export const fileService = {
     }
   },
 
+  async getThumbnail(fileId, signal) {
+    const response = await apiClient.get(`/api/files/thumbnail/${fileId}`, { responseType: "blob", signal });
+    return response.status === 204 ? null : response.data;
+  },
+
+  saveThumbnail(fileId, blob) {
+    return apiClient.post(`/api/files/thumbnail/${fileId}`, blob, { headers: { "Content-Type": "image/jpeg" } });
+  },
+
   async mediaUrl(fileId, action) {
     const { data } = await apiClient.post(`/api/files/media/${fileId}/${action}`);
     return `${API_CONFIG.BASE_URL}/api/files/${action}/${fileId}?ticket=${encodeURIComponent(data.ticket)}`;
