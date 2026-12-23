@@ -1,3 +1,5 @@
+import UploadMeter from "./UploadMeter";
+import { createUploadTracker } from "../../lib/uploadProgress";
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { useDropzone } from 'react-dropzone';
 import {
@@ -5,7 +7,6 @@ import {
   RotateCcw, Cloud, ArrowUpRight, Pause, Play,
 } from 'lucide-react';
 import { fileService } from '../../service/services';
-import { useToast } from '../../hooks/use-toast';
 import { cn } from '../../lib/utils';
 
 const CHUNK_SIZE = 8 * 1024 * 1024;
@@ -13,18 +14,9 @@ const MAX_CONCURRENT = 3;
 const MAX_RETRIES = 3;
 const RETRY_DELAY_BASE = 2000;
 
-const formatSize = (bytes) => {
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
-  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
-};
-
 const FileUploadZone = ({ onUploadComplete, onUploadingChange }) => {
   const [uploadQueue, setUploadQueue] = useState([]);
-  const { toast } = useToast();
   const activeUploadsRef = useRef(0);
-  const totalFilesRef = useRef(0);
-  const completedFilesRef = useRef(0);
-  const hasErrorRef = useRef(false);
 
   // ✅ Pause control: Map<fileId, { paused: boolean, resumeResolve: fn | null }>
   const pauseFlagsRef = useRef(new Map());
@@ -55,24 +47,12 @@ const FileUploadZone = ({ onUploadComplete, onUploadingChange }) => {
     );
   }, []);
 
-  const checkAllComplete = useCallback(() => {
-    completedFilesRef.current += 1;
-    if (completedFilesRef.current >= totalFilesRef.current) {
-      if (hasErrorRef.current) {
-        toast({
-          title: 'Some uploads failed',
-          description: 'Incomplete files can be resumed from the dashboard',
-          variant: 'destructive',
-        });
-      } else {
-        toast({
-          title: 'All uploads complete',
-          description: `${totalFilesRef.current} file(s) uploaded successfully`,
-        });
-      }
-      setTimeout(() => onUploadComplete?.(), 1500);
-    }
-  }, [onUploadComplete, toast]);
+  const finished = uploadQueue.length > 0 && uploadQueue.every(file => file.status === "complete");
+  useEffect(() => {
+    if (!finished) return;
+    const timer = setTimeout(() => onUploadComplete?.(), 650);
+    return () => clearTimeout(timer);
+  }, [finished, onUploadComplete]);
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -81,6 +61,7 @@ const FileUploadZone = ({ onUploadComplete, onUploadingChange }) => {
   // ──────────────────────────────────────────
   const uploadSingleFile = useCallback(
     async (file, fileId, existingBackendId = null, startFromChunk = 0) => {
+      const trackChunk = createUploadTracker(file.size, updates => updateFile(fileId, updates));
       let completedChunks = startFromChunk;
       let backendFileId = existingBackendId;
 
@@ -102,15 +83,6 @@ const FileUploadZone = ({ onUploadComplete, onUploadingChange }) => {
         pauseFlagsRef.current.set(fileId, { paused: false, resumeResolve: null });
 
         for (let chunkIndex = startFromChunk; chunkIndex < totalChunks; chunkIndex++) {
-          // ✅ CHECK PAUSE before each chunk
-          const flag = pauseFlagsRef.current.get(fileId);
-          if (flag?.paused) {
-            // Wait here until resume is called
-            await new Promise((resolve) => {
-              flag.resumeResolve = resolve;
-            });
-          }
-
           const start = chunkIndex * CHUNK_SIZE;
           const end = Math.min(start + CHUNK_SIZE, file.size);
           const chunk = file.slice(start, end);
@@ -118,8 +90,14 @@ const FileUploadZone = ({ onUploadComplete, onUploadingChange }) => {
           // Auto-retry per chunk
           let lastError = null;
           for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+            const flag = pauseFlagsRef.current.get(fileId);
+            if (flag?.paused) {
+              await new Promise(resolve => { flag.resumeResolve = resolve; });
+            }
             try {
-              await fileService.uploadChunk(backendFileId, chunkIndex, chunk, totalChunks);
+              await trackChunk(start, chunk.size, onProgress =>
+                fileService.uploadChunk(backendFileId, chunkIndex, chunk, totalChunks, onProgress)
+              );
               lastError = null;
               break;
             } catch (err) {
@@ -134,15 +112,13 @@ const FileUploadZone = ({ onUploadComplete, onUploadingChange }) => {
           if (lastError) throw lastError;
 
           completedChunks++;
-          const progress = Math.round((completedChunks / totalChunks) * 100);
-          updateFile(fileId, { progress, completedChunks, error: null });
+          updateFile(fileId, { completedChunks, error: null });
         }
 
         updateFile(fileId, { status: 'complete', progress: 100 });
         pauseFlagsRef.current.delete(fileId);
       } catch (error) {
         console.error(`Upload error for ${file.name}:`, error);
-        hasErrorRef.current = true;
         updateFile(fileId, {
           status: 'error',
           error: error.message || 'Upload failed',
@@ -152,10 +128,9 @@ const FileUploadZone = ({ onUploadComplete, onUploadingChange }) => {
         pauseFlagsRef.current.delete(fileId);
       } finally {
         activeUploadsRef.current -= 1;
-        checkAllComplete();
       }
     },
-    [updateFile, checkAllComplete]
+    [updateFile]
   );
 
   // ──────────────────────────────────────────
@@ -193,9 +168,6 @@ const FileUploadZone = ({ onUploadComplete, onUploadingChange }) => {
 
     updateFile(fileId, { status: 'uploading', error: null });
 
-    totalFilesRef.current = 1;
-    completedFilesRef.current = 0;
-    hasErrorRef.current = false;
     activeUploadsRef.current += 1;
 
     // Resume from where it failed
@@ -213,9 +185,6 @@ const FileUploadZone = ({ onUploadComplete, onUploadingChange }) => {
   const onDrop = useCallback(
     (acceptedFiles) => {
       if (acceptedFiles.length === 0) return;
-      totalFilesRef.current = acceptedFiles.length;
-      completedFilesRef.current = 0;
-      hasErrorRef.current = false;
       activeUploadsRef.current = 0;
 
       const newEntries = acceptedFiles.map((file) => ({
@@ -275,9 +244,6 @@ const FileUploadZone = ({ onUploadComplete, onUploadingChange }) => {
     const failedItems = uploadQueue.filter((f) => f.status === 'error');
     if (failedItems.length === 0) return;
 
-    totalFilesRef.current = failedItems.length;
-    completedFilesRef.current = 0;
-    hasErrorRef.current = false;
 
     failedItems.forEach((item) => {
       activeUploadsRef.current += 1;
@@ -296,12 +262,10 @@ const FileUploadZone = ({ onUploadComplete, onUploadingChange }) => {
   const completed = uploadQueue.filter((f) => f.status === 'complete');
   const failed = uploadQueue.filter((f) => f.status === 'error');
 
-  const overallProgress =
-    uploadQueue.length > 0
-      ? Math.round(
-          uploadQueue.reduce((sum, f) => sum + f.progress, 0) / uploadQueue.length
-        )
-      : 0;
+  const totalBytes = uploadQueue.reduce((sum, file) => sum + file.size, 0);
+  const overallProgress = totalBytes
+    ? uploadQueue.reduce((sum, file) => sum + file.progress * file.size, 0) / totalBytes
+    : 0;
 
   return (
     <div className="w-full min-w-0 overflow-hidden space-y-5">
@@ -460,18 +424,12 @@ const FileUploadZone = ({ onUploadComplete, onUploadingChange }) => {
           </div>
 
           {/* Overall progress */}
-          {(uploading.length > 0 || paused.length > 0) && (
-            <div className="overflow-hidden rounded-full bg-accent/10">
-              <div
-                className={cn(
-                  "h-1 rounded-full transition-all duration-300 ease-out",
-                  paused.length > 0 && uploading.length === 0
-                    ? "bg-yellow-500"
-                    : "gradient-accent"
-                )}
-                style={{ width: `${overallProgress}%` }}
-              />
-            </div>
+          {uploadQueue.length > 1 && (
+            <UploadMeter label="Overall upload progress" value={overallProgress}
+              paused={!finished && !uploading.some(file => !file.retrying)}
+              indicatorClassName={paused.length > 0 && uploading.length === 0 ? "bg-amber-500" : undefined}>
+              <span className="text-xs text-muted-foreground">Overall progress</span>
+            </UploadMeter>
           )}
 
           {/* ── Pause All / Resume All controls ── */}
@@ -564,30 +522,17 @@ const FileUploadZone = ({ onUploadComplete, onUploadingChange }) => {
 
                   {/* Info */}
                   <div className="min-w-0 flex-1 overflow-hidden">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <p className="truncate min-w-0 flex-1 text-sm font-medium text-foreground">
-                        {file.name}
+                    <UploadMeter label={`Upload progress for ${file.name}`} value={file.progress}
+                      pace={file.pace}
+                      paused={file.status === "paused" || file.retrying || file.status === "error"}
+                      indicatorClassName={cn(file.status === "paused" && "bg-amber-500",
+                        file.status === "error" && "bg-destructive", file.status === "complete" && "bg-emerald-500")}>
+                      <p className="truncate text-sm font-medium text-foreground">{file.name}</p>
+                    </UploadMeter>
+                    {file.status === "uploading" && (file.retrying || file.finalizing) && (
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        {file.retrying ? "Retrying upload…" : "Finalizing upload…"}
                       </p>
-                      <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-                        {file.status === "uploading" || file.status === "paused"
-                          ? `${file.progress}%`
-                          : formatSize(file.size)}
-                      </span>
-                    </div>
-
-                    {/* Progress bar */}
-                    {(file.status === "uploading" || file.status === "paused") && (
-                      <div className="mt-2 overflow-hidden rounded-full bg-accent/10">
-                        <div
-                          className={cn(
-                            "h-1 rounded-full transition-all duration-300 ease-out",
-                            file.status === "paused"
-                              ? "bg-yellow-500"
-                              : "gradient-accent"
-                          )}
-                          style={{ width: `${file.progress}%` }}
-                        />
-                      </div>
                     )}
 
                     {file.status === "paused" && (

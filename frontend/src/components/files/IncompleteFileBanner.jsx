@@ -1,3 +1,4 @@
+import UploadMeter from "./UploadMeter";
 import { useRef, useState } from 'react';
 import { AlertTriangle, Trash2, X, Upload, CheckCircle, Pause } from 'lucide-react';
 
@@ -90,7 +91,9 @@ const IncompleteFileBanner = ({
                     <span className="font-mono">{formatSize(file.size)}</span>
                     <span className="h-0.5 w-0.5 rounded-full bg-muted-foreground/40" />
                     {isResuming ? (
-                      <span className="text-accent font-medium">Resuming… {rs.progress}%</span>
+                      <span className="text-accent font-medium">
+                        {rs.retrying ? "Retrying…" : rs.finalizing ? "Finalizing upload…" : "Resuming…"}
+                      </span>
                     ) : isComplete ? (
                       <span className="text-green-600 dark:text-green-400 font-medium">Complete ✓</span>
                     ) : (
@@ -99,22 +102,12 @@ const IncompleteFileBanner = ({
                       </span>
                     )}
                   </div>
-                  <div className="mt-2 overflow-hidden rounded-full bg-yellow-500/10">
-                    <div
-                      className={`h-1 rounded-full transition-all duration-300 ${
-                        isResuming ? 'bg-accent' : isComplete ? 'bg-green-500' : 'bg-yellow-500/60'
-                      }`}
-                      style={{
-                        width: `${
-                          isResuming || isComplete
-                            ? rs.progress
-                            : file.totalChunks > 0
-                              ? Math.round((file.chunksUploaded / file.totalChunks) * 100)
-                              : 0
-                        }%`,
-                      }}
-                    />
-                  </div>
+                  {file.status !== "deleting" && (
+                    <UploadMeter label={`Upload progress for ${file.name}`}
+                      pace={rs?.pace} paused={rs?.retrying || rs?.status === "error"}
+                      value={rs?.progress ?? Math.min(99, Math.floor(100 * file.chunksUploaded / (file.totalChunks || 1)))}
+                      indicatorClassName={isComplete ? "bg-emerald-500" : isResuming ? undefined : "bg-amber-500"} />
+                  )}
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1">

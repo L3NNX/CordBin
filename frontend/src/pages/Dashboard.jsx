@@ -1,3 +1,4 @@
+import { createUploadTracker } from "../lib/uploadProgress";
 import { useState, useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import MainLayout from "../components/layout/MainLayout";
@@ -215,7 +216,7 @@ const handleResumeUpload = async (incompleteFile, browserFile) => {
 
     setResumingFiles((prev) => ({
       ...prev,
-      [fileId]: { progress: 0, status: 'resuming' },
+      [fileId]: { status: 'resuming' },
     }));
 
     try {
@@ -243,13 +244,14 @@ const handleResumeUpload = async (incompleteFile, browserFile) => {
         `Resuming "${incompleteFile.name}" — ${missingChunks.length} of ${totalChunks} chunks remaining`
       );
 
-      let completedCount = 0;
-      const initialProgress = Math.round((uploadedChunks.length / totalChunks) * 100);
-
-      setResumingFiles((prev) => ({
-        ...prev,
-        [fileId]: { progress: initialProgress, status: 'resuming' },
-      }));
+      let confirmedBytes = uploadedChunks.reduce((sum, index) =>
+        sum + Math.min(CHUNK_SIZE, browserFile.size - (index - 1) * CHUNK_SIZE), 0);
+      const trackChunk = createUploadTracker(browserFile.size, updates => {
+        setResumingFiles(prev => ({
+          ...prev,
+          [fileId]: { ...prev[fileId], ...updates, status: 'resuming' },
+        }));
+      });
 
       for (const chunkIndex1Based of missingChunks) {
         const chunkIndex0Based = chunkIndex1Based - 1;
@@ -261,7 +263,9 @@ const handleResumeUpload = async (incompleteFile, browserFile) => {
         let lastError = null;
         for (let attempt = 1; attempt <= 3; attempt++) {
           try {
-            await fileService.uploadChunk(fileId, chunkIndex0Based, chunk, totalChunks);
+            await trackChunk(confirmedBytes, chunk.size, onProgress =>
+              fileService.uploadChunk(fileId, chunkIndex0Based, chunk, totalChunks, onProgress)
+            );
             lastError = null;
             break;
           } catch (err) {
@@ -271,14 +275,7 @@ const handleResumeUpload = async (incompleteFile, browserFile) => {
         }
         if (lastError) throw lastError;
 
-        completedCount++;
-        const progress = Math.round(
-          ((uploadedChunks.length + completedCount) / totalChunks) * 100
-        );
-        setResumingFiles((prev) => ({
-          ...prev,
-          [fileId]: { progress, status: 'resuming' },
-        }));
+        confirmedBytes += chunk.size;
       }
 
       setResumingFiles((prev) => ({
@@ -299,7 +296,7 @@ const handleResumeUpload = async (incompleteFile, browserFile) => {
       console.error('Resume error:', error);
       setResumingFiles((prev) => ({
         ...prev,
-        [fileId]: { progress: 0, status: 'error' },
+        [fileId]: { ...prev[fileId], status: 'error' },
       }));
       toast.error(`Failed to resume "${incompleteFile.name}"`);
       setTimeout(() => {
