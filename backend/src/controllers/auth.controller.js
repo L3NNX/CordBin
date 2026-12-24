@@ -2,8 +2,8 @@ import axios from "axios";
 import jwt from "jsonwebtoken";
 import User from "../models/userData.js";
 
-const generateAccessToken = (userId) =>
-  jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn: "7d" });
+export const generateAccessToken = (user) =>
+  jwt.sign({ userId: String(user._id), version: user.sessionVersion ?? 0 }, process.env.JWT_SECRET, { expiresIn: "7d" });
 
 export const googleAuthRedirect = (req, res) => {
   const googleClientId = process.env.GOOGLE_CLIENT_ID;
@@ -41,47 +41,37 @@ export const googleAuthCallback = async (req, res) => {
     const userInfo = userInfoRes.data;
     const { user } = await createOAuthUser(userInfo);
 
-    const accessTokenJWT = generateAccessToken(user._id.toString());
+    const accessTokenJWT = generateAccessToken(user);
 
     const redirectUrl = `${process.env.FRONTEND_URL}/oauth-success#accessToken=${accessTokenJWT}`;
     res.redirect(302, redirectUrl);
-  } catch (error) {
-    res
-      .status(500)
-      .json({ message: "Error during Google OAuth callback", error });
+  } catch {
+    res.redirect(302, process.env.FRONTEND_URL + "/oauth-success");
   }
 };
 
 export const createOAuthUser = async (profile) => {
-  try {
-    let user = await User.findOne({ email: profile.email });
-    if (!user) {
-      user = new User({
-        name: profile.name,
-        email: profile.email,
-        authProvider: "google",
-        profilePicture: profile.picture,
-      });
-      await user.save();
-    }
-
-    return { user };
-  } catch (error) {
-    throw error;
+  if (!profile.email || profile.verified_email !== true) throw new Error("Unverified email");
+  const email = profile.email.trim().toLowerCase();
+  let user = await User.findOne({ email });
+  // Google may no longer control third-party addresses verified in the past.
+  if (user?.authProvider === "email" && !email.endsWith("@gmail.com") && !profile.hd) {
+    throw new Error("Use email sign-in");
   }
+  if (!user) {
+    user = await User.create({
+      name: profile.name || email,
+      email,
+      authProvider: "google",
+      profilePicture: profile.picture,
+    });
+  }
+  return { user };
 };
 
-export const verifyUser = async (req, res) => {
-  const userId = req.userId;
-  try {
-    const user = await User.findById(userId).select("-__v");
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
-    }
-    res.status(200).json({ user });
-  } catch (error) {
-    res.status(500).json({ message: "Internal server error" });
-  }
+export const verifyUser = (req, res) => {
+  const { _id, name, email, profilePicture, authProvider } = req.account;
+  res.json({ user: { _id, name, email, profilePicture, authProvider } });
 };
 
 export const logout = async (req, res) => {

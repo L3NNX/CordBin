@@ -1,3 +1,4 @@
+import User from "../models/userData.js";
 import jwt from "jsonwebtoken";
 
 export const verifyJWT = (req, res, next) => {
@@ -12,9 +13,21 @@ export const verifyJWT = (req, res, next) => {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     if (typeof decoded.userId !== "string" || !decoded.userId || decoded.aud) return res.status(403).json({ message: "Invalid session" });
-    req.userId = decoded.userId;
-    next();
+    return checkSession(req, res, next, decoded.userId, decoded.version);
   } catch (error) {
     return res.status(403).json({ message: "Invalid or expired token" });
   }
 };
+export async function checkSession(req, res, next, userId, version = 0) {
+  try {
+    const account = await User.findById(userId);
+    if (!account || (account.sessionVersion ?? 0) !== version) {
+      return res.status(401).json({ message: "Please sign in again." });
+    }
+    req.userId = userId;
+    req.account = account;
+    next();
+  } catch {
+    res.sendStatus(503);
+  }
+}

@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 import File from "../models/metaData.js";
-import { verifyJWT } from "./verifyJWT.js";
+import { verifyJWT, checkSession } from "./verifyJWT.js";
 
 const audience = "cordbin-media";
 
@@ -9,7 +9,7 @@ export async function issueMediaTicket(req, res) {
   if (!["preview", "download"].includes(action)) return res.sendStatus(400);
   const owned = await File.exists({ _id: fileId, ownerId: req.userId, status: "complete" });
   if (!owned) return res.sendStatus(404);
-  const ticket = jwt.sign({ sub: req.userId, fileId, action }, process.env.JWT_SECRET,
+  const ticket = jwt.sign({ sub: req.userId, version: req.account.sessionVersion, fileId, action }, process.env.JWT_SECRET,
     { audience, expiresIn: "5m" });
   res.set("Cache-Control", "no-store").json({ ticket });
 }
@@ -21,8 +21,7 @@ export function mediaAuth(action) {
     try {
       const claims = jwt.verify(req.query.ticket, process.env.JWT_SECRET, { audience });
       if (claims.fileId !== req.params.fileId || claims.action !== action || !claims.sub) return res.sendStatus(403);
-      req.userId = claims.sub;
-      next();
+      return checkSession(req, res, next, claims.sub, claims.version);
     } catch {
       res.sendStatus(401);
     }
