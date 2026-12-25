@@ -7,7 +7,7 @@ import { sendAuthMail } from "../utils/authMail.js";
 import { generateAccessToken } from "./auth.controller.js";
 
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
-const password = z.string().min(15).max(128);
+const password = z.string().min(8).max(128);
 const credentials = z.object({ email, password });
 const finish = z.object({
   token: z.string().regex(/^[a-f0-9]{64}$/),
@@ -40,7 +40,7 @@ export async function requestLink(req, res) {
 
 export async function finishLink(req, res) {
   const parsed = finish.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ message: "Check your link and use a password of 15–128 characters." });
+  if (!parsed.success) return res.status(400).json({ message: "Check your link and use a password of 8–128 characters." });
   const { token, password, name } = parsed.data;
   const link = await EmailLink.findOne({ _id: digest(token), expiresAt: { $gt: new Date() } });
   if (!link) return invalidLink(res);

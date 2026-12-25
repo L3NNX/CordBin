@@ -45,7 +45,21 @@ const copy = {
   "reset-password": ["Set your password", "Changing your CordBin password signs you out on other devices."],
 };
 
-const inputStyle = "mt-2 h-12 w-full rounded-lg border border-border bg-background px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-indigo-500";
+function validationMessage(input) {
+  const { name, value, validity, minLength } = input;
+  if (name === "email") {
+    if (!value.trim()) return "Enter your email address.";
+    if (validity.typeMismatch) return "Enter a valid email address.";
+  }
+  if (name === "name" && !value.trim()) return "Enter your name.";
+  if (name === "password") {
+    if (!value) return "Enter your password.";
+    if (value.length < minLength) return "Use at least 8 characters.";
+  }
+  return "";
+}
+
+const inputStyle = "aria-invalid:border-destructive aria-invalid:focus-visible:outline-destructive mt-2 h-12 w-full rounded-lg border border-border bg-background px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-indigo-500";
 
 export default function AuthPage({ mode }) {
   const { state, hash } = useLocation();
@@ -61,12 +75,47 @@ export default function AuthPage({ mode }) {
   const token = new URLSearchParams(hash.slice(1)).get("token");
   const [title, description] = copy[mode];
 
+  const [errors, setErrors] = useState({});
+
+  function fieldProps(name) {
+    return {
+      name,
+      "aria-invalid": Boolean(errors[name]),
+      "aria-describedby": errors[name] ? name + "-error" : undefined,
+      onChange(event) {
+        if (!errors[name]) return;
+        const message = validationMessage(event.target);
+        setErrors(previous => ({ ...previous, [name]: message }));
+      },
+    };
+  }
+
+  function fieldError(name) {
+    return errors[name] && (
+      <p id={name + "-error"} role="alert" className="mt-2 font-normal text-destructive">
+        {errors[name]}
+      </p>
+    );
+  }
+
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
-    const fields = Object.fromEntries(new FormData(event.currentTarget));
-    setBusy(true);
+    const form = event.currentTarget;
+    const fields = Object.fromEntries(new FormData(form));
+    const messages = {};
+    for (const name of Object.keys(fields)) {
+      const message = validationMessage(form.elements.namedItem(name));
+      if (message) messages[name] = message;
+    }
     setError("");
+    setErrors(messages);
+    const firstInvalid = Object.keys(messages)[0];
+    if (firstInvalid) {
+      form.elements.namedItem(firstInvalid).focus();
+      return;
+    }
+    setBusy(true);
     try {
       if (login) {
         const data = await authService.email("login", fields);
@@ -124,28 +173,33 @@ export default function AuthPage({ mode }) {
           {sent ? (
             <button className="mt-5 underline" onClick={() => setSent("")}>Try another address or resend</button>
           ) : (
-            <form className="mt-5 space-y-5 text-sm font-medium" onSubmit={submit}>
-              {!finish && <label className="block">Email address
-                <input className={inputStyle} name="email" type="email" autoComplete="email" required maxLength={254} />
-              </label>}
-              {verify && <label className="block">Name
-                <input className={inputStyle} name="name" autoComplete="name" required maxLength={80} />
-              </label>}
+            <form noValidate className="mt-5 space-y-5 text-sm font-medium" onSubmit={submit}>
+              {!finish && <div>
+                <label htmlFor="email">Email address</label>
+                <input className={inputStyle} id="email" {...fieldProps("email")} type="email" autoComplete="email" required maxLength={254} />
+                {fieldError("email")}
+              </div>}
+              {verify && <div>
+                <label htmlFor="name">Name</label>
+                <input className={inputStyle} id="name" {...fieldProps("name")} autoComplete="name" required maxLength={80} />
+                {fieldError("name")}
+              </div>}
               {(finish || login) && <div>
                 <div className="flex justify-between">
                   <label htmlFor="password">{login ? "Password" : "New password"}</label>
                   {login && <Link className="text-muted-foreground hover:underline" to="/forgot-password">Forgot password?</Link>}
                 </div>
                 <div className="relative">
-                  <input id="password" className={inputStyle + " pr-12"} name="password" required
+                  <input id="password" className={inputStyle + " pr-12"} {...fieldProps("password")} required
                     type={visible ? "text" : "password"} autoComplete={login ? "current-password" : "new-password"}
-                    minLength={finish ? 15 : undefined} maxLength={128} />
+                    minLength={finish ? 8 : undefined} maxLength={128} />
                   <button type="button" className="absolute bottom-0 right-0 grid size-12 place-items-center text-muted-foreground"
                     onClick={() => setVisible(!visible)} aria-label={visible ? "Hide password" : "Show password"}>
                     {visible ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
-                {finish && <p className="mt-2 font-normal text-muted-foreground">Use 15–128 characters. A phrase works well.</p>}
+                {fieldError("password")}
+                {finish && !errors.password && <p className="mt-2 font-normal text-muted-foreground">At least 8 characters.</p>}
               </div>}
               {error && <p role="alert" className="text-destructive">{error}</p>}
               <button disabled={busy || (finish && !token)} className="h-12 w-full cursor-pointer rounded-lg bg-foreground text-background disabled:opacity-60">
