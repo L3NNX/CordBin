@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 const navLinks = [
   { label: "Features", href: "#features" },
   { label: "How it works", href: "#how-it-works" },
-  { label: "Engineering notes", href: "#testimonials" },
+  { label: "Use cases", href: "#use-cases" },
   { label: "Pricing", href: "#pricing" },
   { label: "FAQs", href: "#faqs" },
 ];

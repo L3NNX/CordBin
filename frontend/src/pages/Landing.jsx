@@ -5,7 +5,7 @@ import Features from "../components/layout/Features";
 import Pricing from "../components/layout/Pricing";
 import FAQ from "../components/layout/FAQ";
 import Footer from "../components/layout/Footer";
-import Testimonials from "../components/layout/Testimonials";
+import UseCases from "../components/layout/UseCases";
 import HowItWorks from "../components/layout/HowItWorks";
 
 const Landing = () => {
@@ -39,11 +39,11 @@ const Landing = () => {
           </div>
         </section>
 
-        {/* Testimonials */}
+        {/* Use cases */}
         <section className="w-full px-3 sm:px-6 lg:px-8">
           <div className="h-10 mx-auto max-w-[1720px] border border-y border-border bg-[repeating-linear-gradient(45deg,var(--landing-hatch)_0_2px,transparent_2px_10px)]" />
           <div className="mx-auto max-w-[1720px] border-x border-border">
-            <Testimonials />
+            <UseCases />
           </div>
         </section>
 
