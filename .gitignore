@@ -52,3 +52,10 @@ coverage/
 
 # Git specific
 .git/
+
+# Local drafts and previews
+/temp/
+*.md
+
+# Local backend tests
+/backend/test/

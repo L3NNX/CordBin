@@ -54,7 +54,7 @@ const Privacy = () => {
       <section className="space-y-4">
         <h2 className="text-xl tracking-tight">3. Account Information</h2>
         <p>
-          CordBin stores your name, email address, sign-in provider and profile picture when provided.
+          CordBin stores your name, email address, sign-in provider and profile picture when provided. For email sign-in, we store a password hash. Gmail processes your email address to deliver verification and password reset links.
         </p>
       </section>
 

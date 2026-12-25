@@ -3,6 +3,11 @@ import apiClient, { API_CONFIG } from '../config/api';
 
 // Auth Services
 export const authService = {
+  email: async (action, body) => {
+    const response = await apiClient.post("/api/auth/email/" + action, body);
+    return response.data;
+  },
+
   // Redirect to Google OAuth
   redirectToGoogleAuth: () => {
     window.location.href = `${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.AUTH_GOOGLE_REDIRECT}`;

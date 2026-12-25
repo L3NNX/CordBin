@@ -1,5 +1,6 @@
-import { ArrowLeft } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
+import { useState } from "react";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { authService } from "../service/services";
 
 function GoogleIcon() {
@@ -36,8 +37,56 @@ function StorageIllustration() {
   );
 }
 
-export default function AuthPage({ signup = false }) {
-  const { state } = useLocation();
+const copy = {
+  login: ["Welcome back", "Sign in to CordBin to access your files."],
+  signup: ["Create your account", "Verify your email, then choose a CordBin password."],
+  "forgot-password": ["Forgot your password?", "Enter your email to get a link to set a new password."],
+  "verify-email": ["Finish signing up", "Choose a name and a password for CordBin."],
+  "reset-password": ["Set your password", "Changing your CordBin password signs you out on other devices."],
+};
+
+const inputStyle = "mt-2 h-12 w-full rounded-lg border border-border bg-background px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-indigo-500";
+
+export default function AuthPage({ mode }) {
+  const { state, hash } = useLocation();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState("");
+  const [visible, setVisible] = useState(false);
+  const login = mode === "login";
+  const signup = mode === "signup";
+  const verify = mode === "verify-email";
+  const finish = verify || mode === "reset-password";
+  const token = new URLSearchParams(hash.slice(1)).get("token");
+  const [title, description] = copy[mode];
+
+  async function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    setBusy(true);
+    setError("");
+    try {
+      if (login) {
+        const data = await authService.email("login", fields);
+        localStorage.setItem("accessToken", data.accessToken);
+        navigate("/dashboard", { replace: true });
+      } else if (finish) {
+        await authService.email("finish", { ...fields, token });
+        localStorage.removeItem("accessToken");
+        navigate("/login", { replace: true, state: { passwordSet: true } });
+      } else {
+        await authService.email("request", fields);
+        setSent(fields.email);
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not reach CordBin. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main className="grid min-h-dvh bg-card lg:grid-cols-2">
       <div className="flex flex-col justify-between gap-14 px-6 py-7 sm:p-12">
@@ -53,18 +102,14 @@ export default function AuthPage({ signup = false }) {
 
         <section className="mx-auto w-full max-w-sm">
           <h1 className="text-4xl font-medium tracking-[-0.045em] sm:text-[2.6rem]">
-            {signup ? "Create your account" : "Welcome back"}
+            {sent ? "Check your inbox" : title}
           </h1>
-          <p className="mt-3 text-muted-foreground">
-            {signup
-              ? "Use your Google account to start storing and sharing files with CordBin."
-              : "Sign in to CordBin to access your files."}
+          <p className="mt-3 break-words text-muted-foreground" role="status">
+            {sent ? "We sent a link to " + sent + ". Open it within 15 minutes to set your CordBin password."
+              : login && state?.passwordSet ? "Password saved. Sign in with your email and new password." : description}
           </p>
-          {state?.authFailed && (
-            <p role="alert" className="mt-4 text-sm text-destructive">
-              Sign-in didn’t finish. Please try again.
-            </p>
-          )}
+          {login && state?.authFailed && <p role="alert">Sign-in failed. Please try again.</p>}
+          {!sent && (signup || login) && <>
           <button
             type="button"
             onClick={authService.redirectToGoogleAuth}
@@ -72,10 +117,47 @@ export default function AuthPage({ signup = false }) {
           >
             <GoogleIcon /> Continue with Google
           </button>
+          <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="flex-1 border-t" />or continue with email<span className="flex-1 border-t" />
+          </div>
+          </>}
+          {sent ? (
+            <button className="mt-5 underline" onClick={() => setSent("")}>Try another address or resend</button>
+          ) : (
+            <form className="mt-5 space-y-5 text-sm font-medium" onSubmit={submit}>
+              {!finish && <label className="block">Email address
+                <input className={inputStyle} name="email" type="email" autoComplete="email" required maxLength={254} />
+              </label>}
+              {verify && <label className="block">Name
+                <input className={inputStyle} name="name" autoComplete="name" required maxLength={80} />
+              </label>}
+              {(finish || login) && <div>
+                <div className="flex justify-between">
+                  <label htmlFor="password">{login ? "Password" : "New password"}</label>
+                  {login && <Link className="text-muted-foreground hover:underline" to="/forgot-password">Forgot password?</Link>}
+                </div>
+                <div className="relative">
+                  <input id="password" className={inputStyle + " pr-12"} name="password" required
+                    type={visible ? "text" : "password"} autoComplete={login ? "current-password" : "new-password"}
+                    minLength={finish ? 15 : undefined} maxLength={128} />
+                  <button type="button" className="absolute bottom-0 right-0 grid size-12 place-items-center text-muted-foreground"
+                    onClick={() => setVisible(!visible)} aria-label={visible ? "Hide password" : "Show password"}>
+                    {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+                {finish && <p className="mt-2 font-normal text-muted-foreground">Use 15–128 characters. A phrase works well.</p>}
+              </div>}
+              {error && <p role="alert" className="text-destructive">{error}</p>}
+              <button disabled={busy || (finish && !token)} className="h-12 w-full cursor-pointer rounded-lg bg-foreground text-background disabled:opacity-60">
+                {busy ? "Please wait…" : login ? "Sign in" : finish ? "Save password" : signup ? "Send verification link" : "Send reset link"}
+              </button>
+              {finish && (!token || error) && <Link className="block underline" to={verify ? "/signup" : "/forgot-password"}>Request a new link</Link>}
+            </form>
+          )}
           <p className="mt-6 text-center text-sm text-muted-foreground">
-            {signup ? "Already have an account?" : "New to CordBin?"}{" "}
-            <Link className="font-medium text-foreground underline underline-offset-4" to={signup ? "/login" : "/signup"}>
-              {signup ? "Sign in" : "Sign up"}
+            {signup ? "Already have an account? " : login ? "New to CordBin? " : ""}
+            <Link className="font-medium text-foreground underline underline-offset-4" to={login ? "/signup" : "/login"}>
+              {login ? "Sign up" : "Sign in"}
             </Link>
           </p>
         </section>

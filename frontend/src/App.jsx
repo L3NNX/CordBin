@@ -29,36 +29,37 @@ function App() {
 function AppRoutes() {
   return (
     <ThemeProvider
-      attribute="class" 
-      defaultTheme="light" 
+      attribute="class"
+      defaultTheme="light"
       enableSystem={false}
       disableTransitionOnChange
     >
       <div className="min-h-screen bg-background text-foreground">
-          <Routes>
-            <Route path="/" element={<Landing />} />
-            <Route path="/login" element={<AuthPage />} />
-            <Route path="/signup" element={<AuthPage signup />} />
-            <Route path="/oauth-success" element={<OAuthSuccess />} />
-            <Route path="/dashboard" element={
-               <ProtectedRoute>
-                 <Dashboard />
-               </ProtectedRoute>
-            }/>
-            <Route path="/shared/:token" element={<SharedFile />} />
+        <Routes>
+          <Route path="/" element={<Landing />} />
+          {["login", "signup", "forgot-password", "verify-email", "reset-password"].map(mode => (
+            <Route key={mode} path={"/" + mode} element={<AuthPage key={mode} mode={mode} />} />
+          ))}
+          <Route path="/oauth-success" element={<OAuthSuccess />} />
+          <Route path="/dashboard" element={
+            <ProtectedRoute>
+              <Dashboard />
+            </ProtectedRoute>
+          } />
+          <Route path="/shared/:token" element={<SharedFile />} />
 
-              {/* Static Pages */}
-  <Route path="/about" element={<About />} />
-  <Route path="/architecture" element={<Architecture />} />
-  <Route path="/security" element={<Security />} />
-  <Route path="/docs" element={<Documentation />} />
-  <Route path="/status" element={<Status />} />
-  <Route path="/privacy" element={<Privacy />} />
-  <Route path="/terms" element={<Terms />} />
-  <Route path="/contact" element={<Contact />} />
-  <Route path="/changelog" element={<Changelog />} />
-  <Route path="/cookies" element={<Cookies />} />
-          </Routes>
+          {/* Static Pages */}
+          <Route path="/about" element={<About />} />
+          <Route path="/architecture" element={<Architecture />} />
+          <Route path="/security" element={<Security />} />
+          <Route path="/docs" element={<Documentation />} />
+          <Route path="/status" element={<Status />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/changelog" element={<Changelog />} />
+          <Route path="/cookies" element={<Cookies />} />
+        </Routes>
         <Toaster position="top-right" richColors />
       </div>
     </ThemeProvider>
